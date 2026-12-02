@@ -36,6 +36,13 @@ class AddressBarTests(CliTestCase):
         self.assertIn("toolkit.legacyUserProfileCustomizations.stylesheets", self.user_js)
         self.assertNotIn("browser.urlbar", self.user_js)
 
+    def test_favicon_script_keeps_icon_until_page_commits(self):
+        self.install(**{"address-bar-favicon": True})
+        # Enter or a row click starts the navigation; the icon stays while
+        # pageproxystate is "invalid" and is dropped once it turns "valid".
+        for needle in ('"pageproxystate"', 'e.key == "Enter"', '"mouseup"', '"focus"'):
+            self.assertIn(needle, self.cfg)
+
     def test_urlbar_tweaks_install_only_prefs(self):
         result = self.install(**{"urlbar-tweaks": True})
         self.assertEqual(0, result.returncode, result.stderr)

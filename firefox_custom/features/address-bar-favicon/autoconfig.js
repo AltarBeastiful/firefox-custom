@@ -9,6 +9,14 @@ try {
       return;
     }
 
+    // Icon URL being shown, and the one a navigation was started with (Enter or
+    // a click on a row). The view closes right away, but until the page commits
+    // pageproxystate stays "invalid" and the search engine icon would come back,
+    // so the icon is kept until the identity icon takes over ("valid"), the user
+    // focuses the urlbar again or a new result shows up.
+    let shown = null;
+    let pending = null;
+
     const update = () => {
       const view = urlbar.view;
       let result = null;
@@ -20,7 +28,14 @@ try {
         }
       }
       const url = result?.payload.url;
+      if (!url && pending && !urlbar.searchMode &&
+          urlbar.getAttribute("pageproxystate") == "invalid") {
+        return;
+      }
+      pending = null;
+      shown = null;
       if (/^https?:/.test(url)) {
+        shown = url;
         // moz-button draws its icon with `content: var(--button-icon-content)`.
         button.style.setProperty(
           "--button-icon-content",
@@ -30,6 +45,21 @@ try {
         button.style.removeProperty("--button-icon-content");
       }
     };
+
+    urlbar.inputField.addEventListener("keydown", e => {
+      if (e.key == "Enter") {
+        pending = shown;
+      }
+    }, true);
+    urlbar.inputField.addEventListener("focus", () => {
+      pending = null;
+      update();
+    });
+    urlbar.view.panel.addEventListener("mouseup", e => {
+      if (e.button == 0) {
+        pending = shown;
+      }
+    }, true);
 
     // "style" is left out of the filter, so update() does not trigger itself.
     new win.MutationObserver(() => {
@@ -41,7 +71,8 @@ try {
     }).observe(urlbar, {
       subtree: true,
       childList: true,
-      attributeFilter: ["selected", "open", "usertyping", "searchmode", "src"],
+      attributeFilter: ["selected", "open", "usertyping", "searchmode", "src",
+        "pageproxystate"],
     });
   };
 
