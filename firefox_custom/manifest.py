@@ -1,0 +1,50 @@
+"""Feature manifest loading and validation."""
+import tomllib
+from dataclasses import dataclass
+from pathlib import Path
+
+CATEGORIES = {"tabs", "menus", "address bar", "colors", "keyboard", "new tab", "privacy", "startup"}
+PLATFORMS = {"linux", "windows", "macos"}
+
+# field name -> expected type
+REQUIRED = {
+    "id": str, "title": str, "description": str, "category": str,
+    "platforms": list, "root": bool, "default": bool,
+    "tested_versions": list, "requires": list, "conflicts": list,
+}
+
+
+class ManifestError(Exception):
+    pass
+
+
+@dataclass
+class Feature:
+    id: str
+    folder: Path
+    manifest: dict
+
+
+def load_feature(folder: Path) -> Feature:
+    path = folder / "manifest.toml"
+    try:
+        data = tomllib.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise ManifestError(f"{folder.name}: missing manifest.toml")
+    except tomllib.TOMLDecodeError as e:
+        raise ManifestError(f"{folder.name}: manifest.toml is not valid TOML: {e}")
+    for field, typ in REQUIRED.items():
+        if field not in data:
+            raise ManifestError(f"{folder.name}: manifest is missing required field '{field}'")
+        if not isinstance(data[field], typ):
+            raise ManifestError(f"{folder.name}: field '{field}' must be of type {typ.__name__}")
+    if data["id"] != folder.name:
+        raise ManifestError(f"{folder.name}: id '{data['id']}' must match the folder name")
+    if data["category"] not in CATEGORIES:
+        raise ManifestError(f"{folder.name}: unknown category '{data['category']}'")
+    bad = set(data["platforms"]) - PLATFORMS
+    if bad:
+        raise ManifestError(f"{folder.name}: unknown platform(s) {sorted(bad)}")
+    if "options" in data and not isinstance(data["options"], dict):
+        raise ManifestError(f"{folder.name}: field 'options' must be a table")
+    return Feature(id=data["id"], folder=folder, manifest=data)

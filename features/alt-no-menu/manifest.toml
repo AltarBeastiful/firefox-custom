@@ -1,0 +1,12 @@
+id = "alt-no-menu"
+title = "Alt does not focus the menu bar"
+description = "Pressing Alt alone no longer focuses the menu bar, as in Chrome."
+category = "keyboard"
+platforms = ["linux", "windows", "macos"]
+root = false
+default = true
+tested_versions = ["161.0"]
+requires = []
+conflicts = []
+
+[options]

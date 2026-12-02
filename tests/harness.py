@@ -1,0 +1,41 @@
+"""Test harness: runs the installer CLI against a sandbox (temp profile + fake Firefox dir)."""
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+GOLDEN = Path(__file__).resolve().parent / "golden"
+
+
+class Sandbox:
+    def __init__(self, tmp: Path):
+        self.root = tmp
+        self.profile = tmp / "profile"
+        self.install_dir = tmp / "firefox"
+        self.profile.mkdir()
+        self.install_dir.mkdir()
+
+    def write(self, name: str, text: str) -> Path:
+        path = self.root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    def run(self, *args: str) -> subprocess.CompletedProcess:
+        return subprocess.run(
+            [sys.executable, "-m", "firefox_custom", *args],
+            cwd=ROOT, capture_output=True, text=True,
+        )
+
+
+class CliTestCase(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.sandbox = Sandbox(Path(self._tmp.name))
+
+    def assert_golden(self, actual_path: Path, golden_name: str):
+        expected = (GOLDEN / golden_name).read_text(encoding="utf-8")
+        self.assertEqual(expected, actual_path.read_text(encoding="utf-8"))
