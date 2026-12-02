@@ -1,6 +1,8 @@
 """Installer command line."""
 import argparse
+import re
 import sys
+from datetime import datetime
 import tomllib
 from pathlib import Path
 
@@ -9,6 +11,52 @@ from .manifest import ManifestError, load_feature
 BUILTIN_FEATURES = Path(__file__).resolve().parent.parent / "features"
 BEGIN = "// BEGIN firefox-custom (managed block, do not edit)"
 END = "// END firefox-custom"
+
+
+FEATURE_RE = re.compile(r"^// feature: (\S+)$", re.M)
+
+
+def split_block(text: str):
+    """Return (before, block or None, after) around the managed block."""
+    start = text.find(BEGIN)
+    end = text.find(END, start) if start != -1 else -1
+    if start == -1 or end == -1:
+        return text, None, ""
+    end += len(END)
+    if text[end:end + 1] == "\n":
+        end += 1
+    return text[:start], text[start:end], text[end:]
+
+
+def backup(profile: Path, path: Path) -> None:
+    """Copy a file about to change into a timestamped backup folder."""
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    root = profile / "firefox-custom-backups"
+    folder, n = root / stamp, 1
+    while folder.exists():
+        n += 1
+        folder = root / f"{stamp}-{n}"
+    folder.mkdir(parents=True)
+    (folder / path.name).write_bytes(path.read_bytes())
+
+
+def write_user_js(profile: Path, new_text: str | None) -> None:
+    """Write (or delete, if None) user.js, backing up first; no-op when unchanged."""
+    path = profile / "user.js"
+    old = path.read_text(encoding="utf-8") if path.exists() else None
+    if new_text == old:
+        return
+    if old is not None:
+        backup(profile, path)
+    if new_text is None:
+        path.unlink()
+    else:
+        path.write_text(new_text, encoding="utf-8")
+
+
+def read_user_js(profile: Path):
+    path = profile / "user.js"
+    return path.read_text(encoding="utf-8") if path.exists() else None
 
 
 def install(args) -> int:
@@ -20,6 +68,7 @@ def install(args) -> int:
     enabled = [fid for fid, on in config.get("features", {}).items() if on]
     features_dir = Path(args.features_dir) if args.features_dir else BUILTIN_FEATURES
     pref_lines = []
+    installed = []
     try:
         for fid in enabled:
             folder = features_dir / fid
@@ -28,14 +77,51 @@ def install(args) -> int:
             feature = load_feature(folder)
             prefs = folder / "prefs.js"
             if prefs.exists():
+                installed.append(fid)
+                pref_lines += [f"// feature: {fid}"]
                 pref_lines += prefs.read_text(encoding="utf-8").splitlines()
     except ManifestError as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
+    profile = Path(args.profile)
+    old = read_user_js(profile)
+    before, old_block, after = split_block(old or "")
+    rest = before + after
     if pref_lines:
-        profile = Path(args.profile)
-        (profile / "user.js").write_text(
-            "\n".join([BEGIN, *pref_lines, END]) + "\n", encoding="utf-8")
+        block = "\n".join([BEGIN, *pref_lines, END]) + "\n"
+        if old_block is not None:
+            new = before + block + after
+        else:
+            new = rest + ("\n" if rest and not rest.endswith("\n") else "") + block
+    else:
+        new = rest if rest.strip() else None
+    write_user_js(profile, new)
+    return 0
+
+
+def uninstall(args) -> int:
+    profile = Path(args.profile)
+    old = read_user_js(profile)
+    if old is None:
+        return 0
+    before, block, after = split_block(old)
+    if block is None:
+        return 0
+    rest = before + after
+    write_user_js(profile, rest if rest.strip() else None)
+    return 0
+
+
+def status(args) -> int:
+    old = read_user_js(Path(args.profile))
+    _, block, _ = split_block(old or "")
+    features = FEATURE_RE.findall(block or "")
+    if not features:
+        print("no features installed")
+    else:
+        print("installed features:")
+        for fid in features:
+            print(f"  {fid}")
     return 0
 
 
@@ -48,5 +134,10 @@ def main(argv=None) -> int:
     p.add_argument("--install-dir", help="Firefox install directory (autoconfig layer)")
     p.add_argument("--features-dir", help="feature folders (default: shipped features)")
     p.set_defaults(func=install)
+    for name, func, helptext in (("uninstall", uninstall, "remove everything installed from a profile"),
+                                 ("status", status, "show installed features of a profile")):
+        q = sub.add_parser(name, help=helptext)
+        q.add_argument("--profile", required=True, help="profile directory")
+        q.set_defaults(func=func)
     args = parser.parse_args(argv)
     return args.func(args)
