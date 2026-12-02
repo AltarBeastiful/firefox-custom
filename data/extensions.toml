@@ -1,0 +1,53 @@
+# Recommended extensions. Single source for the wizard and the generated docs.
+# Fields: id, name, description, firefox_url (add-on store), chrome_equivalent
+# (what you used on Chrome), optional chrome_url, optional (true = not recommended
+# by default), note (privacy or other caveat).
+
+[[extension]]
+id = "ublock-origin"
+name = "uBlock Origin"
+description = "Efficient ad and tracker blocker. Full-strength on Firefox."
+firefox_url = "https://addons.mozilla.org/firefox/addon/ublock-origin/"
+chrome_equivalent = "uBlock Origin Lite (Manifest V3 version of the same project)"
+chrome_url = "https://chromewebstore.google.com/detail/ublock-origin-lite/ddkjiahejlhfcafbddmgiahcphecmpfh"
+
+[[extension]]
+id = "bitwarden"
+name = "Bitwarden"
+description = "Open-source password manager."
+firefox_url = "https://addons.mozilla.org/firefox/addon/bitwarden-password-manager/"
+chrome_equivalent = "Bitwarden (same extension)"
+chrome_url = "https://chromewebstore.google.com/detail/bitwarden-password-manage/nngceckbapebfimnlniiiahkandclblb"
+
+[[extension]]
+id = "dark-reader"
+name = "Dark Reader"
+description = "Dark mode for every website."
+firefox_url = "https://addons.mozilla.org/firefox/addon/darkreader/"
+chrome_equivalent = "Dark Reader (same extension)"
+chrome_url = "https://chromewebstore.google.com/detail/dark-reader/eimadpbcbfnmbkopoojfekhnkhdbieeh"
+
+[[extension]]
+id = "vimium"
+name = "Vimium"
+description = "Keyboard-driven browsing, link hints and tab navigation."
+firefox_url = "https://addons.mozilla.org/firefox/addon/vimium-ff/"
+chrome_equivalent = "Vimium (same extension)"
+chrome_url = "https://chromewebstore.google.com/detail/vimium/dbepggeogbaibhgnhhndojpepiihcmeb"
+
+[[extension]]
+id = "sponsorblock"
+name = "SponsorBlock"
+description = "Skip sponsored segments in YouTube videos."
+firefox_url = "https://addons.mozilla.org/firefox/addon/sponsorblock/"
+chrome_equivalent = "SponsorBlock for YouTube (same extension)"
+chrome_url = "https://chromewebstore.google.com/detail/sponsorblock-for-youtube/mnjggcdmjocbbbhaepdhchncahnbgone"
+
+[[extension]]
+id = "chrome-mask"
+name = "Chrome Mask"
+description = "Makes Chrome-only sites accept Firefox by presenting a Chrome browser identity."
+firefox_url = "https://addons.mozilla.org/firefox/addon/chrome-mask/"
+chrome_equivalent = "None needed on Chrome"
+optional = true
+note = "Privacy: it changes the browser identity sent to every site and needs access to all sites, which makes you easier to fingerprint as a rarer Chrome variant. Install it only if you hit Chrome-only sites, and consider enabling it per site."

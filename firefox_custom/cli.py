@@ -13,6 +13,7 @@ from .manifest import ManifestError, load_feature, option_value_error
 from . import assets as ff_assets
 from . import profiles as ff_profiles
 from . import system
+from . import wizard
 
 BUILTIN_FEATURES = Path(__file__).resolve().parent.parent / "features"
 BEGIN = "// BEGIN firefox-custom (managed block, do not edit)"
@@ -158,7 +159,28 @@ class Plan:
     assets: list = field(default_factory=list)    # generated asset names (user data directory)
 
 
+def run_wizard(args) -> Path | None:
+    """Ask the wizard questions and write the config; None if it failed."""
+    def choose_profile() -> str:
+        if args.all_profiles:
+            return "default"
+        return ff_profiles.choose_entry(firefox_dir(args), is_customized, sys.stdin)[0]
+
+    path = Path(args.write_config) if args.write_config else wizard.default_config_path()
+    features_dir = Path(args.features_dir) if args.features_dir else BUILTIN_FEATURES
+    try:
+        return wizard.run(args, features_dir, system.current_platform(), choose_profile, path)
+    except (ConfigError, ManifestError, ff_profiles.ProfileError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return None
+
+
 def install(args) -> int:
+    if not args.config:
+        written = run_wizard(args)
+        if written is None:
+            return 1
+        args.config = str(written)
     try:
         config = tomllib.loads(Path(args.config).read_text(encoding="utf-8"))
     except (OSError, tomllib.TOMLDecodeError) as e:
@@ -434,7 +456,8 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="firefox_custom")
     sub = parser.add_subparsers(dest="command", required=True)
     p = sub.add_parser("install", help="apply a TOML config to a profile")
-    p.add_argument("--config", required=True)
+    p.add_argument("--config", help="TOML config (default: run the interactive wizard)")
+    p.add_argument("--write-config", help="where the wizard writes its config (default: user config dir)")
     add_profile_options(p)
     p.add_argument("--allow-running", action="store_true", help="only warn while Firefox runs")
     p.add_argument("--no-autoconfig", action="store_true", help="profile layer only (no root needed)")

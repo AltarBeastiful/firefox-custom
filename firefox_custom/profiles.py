@@ -128,6 +128,11 @@ def last_used(profile: Profile) -> str:
 
 def choose(firefox_dir: Path, is_customized, stdin=None, out=None) -> list[Profile]:
     """Show the profile list (default first, pre-selected) and read a choice."""
+    return [choose_entry(firefox_dir, is_customized, stdin, out)[1]]
+
+
+def choose_entry(firefox_dir: Path, is_customized, stdin=None, out=None):
+    """Like choose, but returns (label, profile); the label is 'default' for the first entry."""
     stdin, out = stdin or sys.stdin, out or sys.stdout
     profiles = list_profiles(firefox_dir)
     default = default_profile(profiles)
@@ -146,4 +151,5 @@ def choose(firefox_dir: Path, is_customized, stdin=None, out=None) -> list[Profi
     if not answer.isdigit() or not 1 <= int(answer) <= len(entries):
         raise ProfileError(f"invalid choice '{answer}'")
     chosen = entries[int(answer) - 1][1]
-    return [Profile(chosen.name, _existing(chosen.path, chosen.name), chosen.is_default)]
+    label = entries[int(answer) - 1][0]
+    return label, Profile(chosen.name, _existing(chosen.path, chosen.name), chosen.is_default)
