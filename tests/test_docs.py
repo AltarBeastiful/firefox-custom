@@ -149,7 +149,7 @@ class GuideTests(CliTestCase):
         for ext in tomllib.loads((ROOT / "firefox_custom" / "data" / "extensions.toml").read_text(encoding="utf-8"))["extension"]:
             self.assertIn(ext["name"], guide)
             self.assertIn(ext["firefox_url"], guide)
-        for text in ("Ctrl+Shift+O", "Import", "Passwords", "Chrome Mask", "optional",
+        for text in ("Ctrl+Shift+O", "Import", "passwords", "Chrome Mask", "optional",
                      "screenshot", "https://addons.mozilla.org/firefox/addon/ublock-origin/"):
             self.assertIn(text, guide)
 
