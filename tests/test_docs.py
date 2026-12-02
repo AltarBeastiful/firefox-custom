@@ -1,5 +1,6 @@
 import re
 import subprocess
+import tomllib
 from pathlib import Path
 
 from tests.harness import ROOT, CliTestCase, GOLDEN
@@ -99,6 +100,58 @@ class DocsTests(CliTestCase):
         for page in out.iterdir():
             self.assertEqual(page.read_text(), (committed / page.name).read_text(),
                              f"{page.name} is stale: run python3 -m firefox_custom docs")
+
+
+EXTENSIONS = '''[[extension]]
+id = "demo-block"
+name = "Demo Block"
+description = "Blocks demos."
+firefox_url = "https://addons.mozilla.org/firefox/addon/demo-block/"
+chrome_equivalent = "Demo Block Lite"
+chrome_url = "https://chromewebstore.google.com/detail/demo-block-lite/aaaa"
+
+[[extension]]
+id = "demo-mask"
+name = "Demo Mask"
+description = "Pretends to be something else."
+firefox_url = "https://addons.mozilla.org/firefox/addon/demo-mask/"
+chrome_equivalent = "None needed on Chrome"
+optional = true
+note = "Privacy: it changes your identity."
+'''
+
+TEMPLATE = "# Guide\n\nHand-written intro.\n\n{{extensions}}\n\nHand-written outro.\n"
+
+
+class GuideTests(CliTestCase):
+    def build_guide(self):
+        self.sandbox.write("exts.toml", EXTENSIONS)
+        self.sandbox.write("guide.tpl.md", TEMPLATE)
+        out = self.sandbox.root / "guide.md"
+        result = self.sandbox.run("docs", "--output", str(self.sandbox.root / "pages"),
+                                  "--extensions", str(self.sandbox.root / "exts.toml"),
+                                  "--guide-template", str(self.sandbox.root / "guide.tpl.md"),
+                                  "--guide-output", str(out))
+        self.assertEqual(0, result.returncode, result.stderr)
+        return out
+
+    def test_guide_renders_extensions_into_template_matching_golden(self):
+        self.assert_golden(self.build_guide(), "docs/guide.md")
+
+    def test_shipped_guide_is_up_to_date_and_lists_every_wizard_extension(self):
+        out = self.sandbox.root / "shipped-guide.md"
+        result = self.sandbox.run("docs", "--output", str(self.sandbox.root / "pages"),
+                                  "--guide-output", str(out))
+        self.assertEqual(0, result.returncode, result.stderr)
+        guide = out.read_text(encoding="utf-8")
+        self.assertEqual(guide, (ROOT / "docs" / "switching-from-chrome.md").read_text(encoding="utf-8"),
+                         "guide is stale: run python3 -m firefox_custom docs")
+        for ext in tomllib.loads((ROOT / "data" / "extensions.toml").read_text(encoding="utf-8"))["extension"]:
+            self.assertIn(ext["name"], guide)
+            self.assertIn(ext["firefox_url"], guide)
+        for text in ("Ctrl+Shift+T", "Import", "Passwords", "Chrome Mask", "optional",
+                     "screenshot", "https://addons.mozilla.org/firefox/addon/ublock-origin/"):
+            self.assertIn(text, guide)
 
 
 class RepoBasicsTests(CliTestCase):

@@ -450,10 +450,18 @@ def docs(args) -> int:
     output = Path(args.output) if args.output else BUILTIN_FEATURES.parent / "docs" / "features"
     try:
         ff_docs.generate(features, output)
+        root = BUILTIN_FEATURES.parent
+        guide = Path(args.guide_output) if args.guide_output else (None if args.output else root / "docs" / "switching-from-chrome.md")
+        if guide:
+            ff_docs.generate_guide(
+                Path(args.guide_template) if args.guide_template else root / "docs" / "templates" / "switching-from-chrome.md",
+                Path(args.extensions) if args.extensions else root / "data" / "extensions.toml", guide)
     except (ManifestError, OSError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
     print(f"feature catalogue written to {output}")
+    if guide:
+        print(f"switching guide written to {guide}")
     return 0
 
 
@@ -480,6 +488,10 @@ def main(argv=None) -> int:
     p = sub.add_parser("docs", help="write the feature catalogue (Markdown) from manifests")
     p.add_argument("--features-dir", help="feature folders (default: shipped features)")
     p.add_argument("--output", help="output folder (default: docs/features)")
+    p.add_argument("--guide-output", help="where to write the switching guide (default: docs/switching-from-chrome.md, "
+                   "skipped when --output is given alone)")
+    p.add_argument("--guide-template", help="guide source with a {{extensions}} placeholder")
+    p.add_argument("--extensions", help="extensions TOML (default: data/extensions.toml)")
     p.set_defaults(func=docs)
     for name, func, helptext in (("uninstall", uninstall, "remove everything installed from a profile"),
                                  ("status", status, "show installed features of a profile")):

@@ -1,4 +1,5 @@
 """Feature catalogue generator: one Markdown page per feature plus an index, from manifests."""
+import tomllib
 from pathlib import Path
 
 from .manifest import ManifestError, load_feature
@@ -84,3 +85,28 @@ def generate(features_dir: Path, output: Path) -> None:
             old.unlink()
     for name, text in pages.items():
         (output / name).write_text(text, encoding="utf-8")
+
+
+def extensions_section(extensions: list) -> str:
+    """The recommended-extensions section, rendered from the same data the wizard reads."""
+    lines = ["## Recommended extensions", "",
+             "These are not installed by this tool. The same list is shown by the wizard.", ""]
+    for ext in extensions:
+        lines += [f"### {ext['name']}" + (" (optional)" if ext.get("optional") else ""), "",
+                  ext["description"], "",
+                  f"- Firefox: <{ext['firefox_url']}>"]
+        chrome = f"- On Chrome you used: {ext['chrome_equivalent']}"
+        if ext.get("chrome_url"):
+            chrome += f" (<{ext['chrome_url']}>)"
+        lines.append(chrome)
+        if ext.get("note"):
+            lines.append(f"- Note: {ext['note']}")
+        lines.append("")
+    return "\n".join(lines)
+
+
+def generate_guide(template: Path, extensions_file: Path, output: Path) -> None:
+    extensions = tomllib.loads(extensions_file.read_text(encoding="utf-8")).get("extension", [])
+    text = template.read_text(encoding="utf-8").replace("{{extensions}}", extensions_section(extensions))
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(MARKER + "\n\n" + text, encoding="utf-8")
