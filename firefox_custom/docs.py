@@ -29,6 +29,15 @@ def option_lines(options: dict) -> list:
     return lines + [""]
 
 
+SHOTS_DIR = Path(__file__).resolve().parent.parent / "docs" / "screenshots"
+
+
+def shot_cell(feature_id: str, key: str, label: str) -> str:
+    if (SHOTS_DIR / feature_id / f"{key}.png").exists():
+        return f"![{label}](../screenshots/{feature_id}/{key}.png)"
+    return f"`screenshots/{feature_id}/{key}.png` (placeholder)"
+
+
 def page(feature) -> str:
     m = feature.manifest
     visual = is_visual(feature.folder)
@@ -55,7 +64,7 @@ def page(feature) -> str:
               if visual else "Screenshots are optional for this feature (it changes preferences, not looks).", "",
               "| " + " | ".join(label for _, label in SHOTS) + " |",
               "| " + " | ".join("---" for _ in SHOTS) + " |",
-              "| " + " | ".join(f"`screenshots/{m['id']}/{key}.png` (placeholder)" for key, _ in SHOTS) + " |", ""]
+              "| " + " | ".join(shot_cell(m['id'], key, label) for key, label in SHOTS) + " |", ""]
     return "\n".join(lines)
 
 

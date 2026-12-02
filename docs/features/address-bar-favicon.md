@@ -17,4 +17,4 @@ A Chrome, Firefox default and Firefox customized trio is required for visual fea
 
 | Chrome | Firefox default | Firefox customized |
 | --- | --- | --- |
-| `screenshots/address-bar-favicon/chrome.png` (placeholder) | `screenshots/address-bar-favicon/firefox-default.png` (placeholder) | `screenshots/address-bar-favicon/firefox-customized.png` (placeholder) |
+| ![Chrome](../screenshots/address-bar-favicon/chrome.png) | ![Firefox default](../screenshots/address-bar-favicon/firefox-default.png) | ![Firefox customized](../screenshots/address-bar-favicon/firefox-customized.png) |

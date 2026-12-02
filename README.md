@@ -6,10 +6,20 @@ Chrome-style tabs, context menus, address bar and shortcuts, applied to your
 Firefox profile as small, reversible features you can turn on or off one by one.
 No hand-editing of `userChrome.css` or `user.js`.
 
-| Firefox default | With firefox-custom |
-| --- | --- |
-| ![Tabs, Firefox default](https://raw.githubusercontent.com/AltarBeastiful/firefox-custom/main/docs/images/tabs-default.png) | ![Tabs, customized](https://raw.githubusercontent.com/AltarBeastiful/firefox-custom/main/docs/images/tabs-custom.png) |
-| ![Context menu, Firefox default](https://raw.githubusercontent.com/AltarBeastiful/firefox-custom/main/docs/images/context-menu-default.png) | ![Context menu, customized](https://raw.githubusercontent.com/AltarBeastiful/firefox-custom/main/docs/images/context-menu-custom.png) |
+## Chrome parity, one line each
+
+- **Chrome tabs:** narrow pinned tabs with a centred icon, and tabs that shrink like Chrome's.
+- **Ctrl+W twice** to close a pinned tab, with a toast, so no more lost pins.
+- **Chrome context menus:** same order, sizes and shortcut hints, plus Translate Page.
+- **Address bar that behaves:** site favicon while you type, history autofill, no trending searches.
+- **Silent Alt key:** tapping Alt no longer steals focus to the menu bar.
+- **Tab sound icon** like Chrome's, and no blocked-autoplay clutter.
+- **Clean new tab:** no top sites, stories or widgets.
+- **Pick up where you left off** and **install sites as apps**.
+- **Chrome-like colors:** lighter dark shades on Linux/Wayland.
+
+Every feature has a page with before and after screenshots in the
+[feature catalogue](docs/features/index.md).
 
 ## Install
 

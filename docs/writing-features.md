@@ -86,6 +86,6 @@ the Chrome-parity set, add `my-feature = true` to `firefox_custom/presets/chrome
 
 ## Documenting
 
-Run `python3 -m firefox_custom docs` and commit `docs/features/`. Replace the
-screenshot placeholders by real images at `docs/screenshots/<id>/chrome.png`,
+Run `python3 -m firefox_custom docs` and commit `docs/features/`. Generate the
+screenshots with `python3 tools/screenshots.py` (throwaway profiles in a virtual display), or add real images at `docs/screenshots/<id>/chrome.png`,
 `firefox-default.png` and `firefox-customized.png`.

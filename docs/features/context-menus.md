@@ -17,4 +17,4 @@ A Chrome, Firefox default and Firefox customized trio is required for visual fea
 
 | Chrome | Firefox default | Firefox customized |
 | --- | --- | --- |
-| `screenshots/context-menus/chrome.png` (placeholder) | `screenshots/context-menus/firefox-default.png` (placeholder) | `screenshots/context-menus/firefox-customized.png` (placeholder) |
+| ![Chrome](../screenshots/context-menus/chrome.png) | ![Firefox default](../screenshots/context-menus/firefox-default.png) | ![Firefox customized](../screenshots/context-menus/firefox-customized.png) |
