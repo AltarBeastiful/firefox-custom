@@ -2,3 +2,8 @@
 # adding a `<feature-id> = true` line below.
 [features]
 alt-no-menu = true
+pinned-tab-width = true
+
+# Option values: the Chrome-like choice for each option.
+[options.pinned-tab-width]
+width = "larger"

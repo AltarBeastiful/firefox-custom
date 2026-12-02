@@ -47,4 +47,37 @@ def load_feature(folder: Path) -> Feature:
         raise ManifestError(f"{folder.name}: unknown platform(s) {sorted(bad)}")
     if "options" in data and not isinstance(data["options"], dict):
         raise ManifestError(f"{folder.name}: field 'options' must be a table")
+    for name, opt in data.get("options", {}).items():
+        check_option(folder, name, opt)
     return Feature(id=data["id"], folder=folder, manifest=data)
+
+
+OPTION_TYPES = {"enum": str, "number": (int, float), "string": str}
+
+
+def option_value_error(opt: dict, value):
+    """Why `value` is not valid for option declaration `opt`, or None."""
+    kind = opt["type"]
+    ok = isinstance(value, OPTION_TYPES[kind]) and not isinstance(value, bool)
+    if not ok:
+        return f"must be a {kind}"
+    if kind == "enum" and value not in opt["choices"]:
+        return f"'{value}' is not one of {', '.join(opt['choices'])}"
+    if isinstance(value, str) and "\n" in value:
+        return "must be a single line"
+    return None
+
+
+def check_option(folder: Path, name: str, opt) -> None:
+    where = f"{folder.name}: option '{name}'"
+    if not isinstance(opt, dict) or opt.get("type") not in OPTION_TYPES:
+        raise ManifestError(f"{where} needs a type of enum, number or string")
+    if "default" not in opt:
+        raise ManifestError(f"{where} is missing 'default'")
+    if opt["type"] == "enum":
+        choices = opt.get("choices")
+        if not isinstance(choices, list) or not choices or not all(isinstance(c, str) for c in choices):
+            raise ManifestError(f"{where} needs a non-empty list of 'choices'")
+    problem = option_value_error(opt, opt["default"])
+    if problem:
+        raise ManifestError(f"{where}: default {problem}")

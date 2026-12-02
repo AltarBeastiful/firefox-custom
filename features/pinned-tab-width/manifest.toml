@@ -1,0 +1,15 @@
+id = "pinned-tab-width"
+title = "Pinned and narrow tab width"
+description = "Narrower pinned tabs with a centred icon, and tabs that can shrink like Chrome's."
+category = "tabs"
+platforms = ["linux", "windows", "macos"]
+root = false
+default = true
+tested_versions = ["161.0"]
+requires = []
+conflicts = []
+
+[options.width]
+type = "enum"
+choices = ["default", "large", "larger"]
+default = "default"

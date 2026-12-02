@@ -8,8 +8,8 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .config import ConfigError, feature_search_dirs, pref_line, resolve_features
-from .manifest import ManifestError, load_feature
+from .config import ConfigError, feature_search_dirs, pref_line, resolve_features, resolve_options
+from .manifest import ManifestError, load_feature, option_value_error
 from . import profiles as ff_profiles
 from . import system
 
@@ -23,6 +23,14 @@ STATE_FILE = "firefox-custom-state.json"
 
 
 FEATURE_RE = re.compile(r"^// feature: (\S+)$", re.M)
+OPTION_RE = re.compile(r"^// option: (\S+) = (.*)$", re.M)
+
+
+def feature_section(block: str, fid: str) -> str:
+    """The lines of the managed block between a feature's header and the next header."""
+    start = block.index(f"// feature: {fid}\n") + 1
+    nxt = [m.start() for m in re.finditer(r"^// (?:feature|personal prefs)", block[start:], re.M)]
+    return block[start:start + nxt[0]] if nxt else block[start:]
 
 
 def split_block(text: str, begin: str = BEGIN, end_marker: str = END):
@@ -156,6 +164,7 @@ def install(args) -> int:
         return 2
     try:
         enabled = [fid for fid, on in resolve_features(config).items() if on]
+        option_config = resolve_options(config)
     except ConfigError as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
@@ -178,19 +187,17 @@ def install(args) -> int:
                 continue
             loaded[fid] = manifest
             warn_version(fid, manifest["tested_versions"], version)
+            values = option_values(fid, manifest, option_config.get(fid, {}))
             plan.pref_lines.append(f"// feature: {fid}")
-            prefs = folder / "prefs.js"
-            if prefs.exists():
-                plan.pref_lines += prefs.read_text(encoding="utf-8").splitlines()
-            css = folder / "chrome.css"
-            if css.exists():
-                plan.css += [f"/* feature: {fid} */", *css.read_text(encoding="utf-8").splitlines()]
-            auto = folder / "autoconfig.js"
-            if auto.exists():
-                plan.scripts.append((fid, auto.read_text(encoding="utf-8")))
-            keys = folder / "keys.json"
-            if keys.exists():
-                plan.keys.update(json.loads(keys.read_text(encoding="utf-8")))
+            plan.pref_lines += [f"// option: {name} = {v}" for name, v in values.items()]
+            for text in payloads(folder, manifest, values, "prefs.js"):
+                plan.pref_lines += text.splitlines()
+            for text in payloads(folder, manifest, values, "chrome.css"):
+                plan.css += [f"/* feature: {fid} */", *text.splitlines()]
+            for text in payloads(folder, manifest, values, "autoconfig.js"):
+                plan.scripts.append((fid, text))
+            for text in payloads(folder, manifest, values, "keys.json"):
+                plan.keys.update(json.loads(text))
         check_relations(loaded)
         prefs = config.get("prefs", {})
         if prefs:
@@ -218,6 +225,44 @@ def install(args) -> int:
             print(f"error: {e}", file=sys.stderr)
             return 1
     return 0
+
+
+def option_values(fid: str, manifest: dict, given: dict) -> dict:
+    """Option values of a feature: manifest defaults overridden by the config, validated."""
+    declared = manifest.get("options", {})
+    if not isinstance(given, dict):
+        raise ConfigError(f"options for feature {fid} must be a table")
+    for name in given:
+        if name not in declared:
+            known = ", ".join(declared) or "none"
+            raise ConfigError(f"feature {fid} has no option '{name}' (options: {known})")
+    values = {name: given.get(name, opt["default"]) for name, opt in declared.items()}
+    for name, value in values.items():
+        problem = option_value_error(declared[name], value)
+        if problem:
+            raise ConfigError(f"feature {fid}, option '{name}': {problem}")
+    return values
+
+
+def payloads(folder: Path, manifest: dict, values: dict, filename: str) -> list:
+    """Texts of one payload kind: the feature's file, then one per enum option choice.
+
+    Number and string options are substituted by name: `{{name}}` becomes the value.
+    """
+    declared = manifest.get("options", {})
+    paths = [folder / filename]
+    paths += [folder / "options" / name / values[name] / filename
+              for name, opt in declared.items() if opt["type"] == "enum"]
+    texts = []
+    for path in paths:
+        if not path.exists():
+            continue
+        text = path.read_text(encoding="utf-8")
+        for name, opt in declared.items():
+            if opt["type"] != "enum":
+                text = text.replace("{{" + name + "}}", str(values[name]))
+        texts.append(text)
+    return texts
 
 
 def check_relations(loaded: dict) -> None:
@@ -346,6 +391,8 @@ def status_profile(profile: Path, install_info=None) -> None:
         print("installed features:")
         for fid in features:
             print(f"  {fid}")
+            for name, value in OPTION_RE.findall(feature_section(block, fid)):
+                print(f"    {name} = {value}")
     if install_info is not None:
         if install_info.kind == "snap":
             print("autoconfig: unavailable (snap)")

@@ -1,0 +1,43 @@
+/* Let unpinned tabs shrink down to about 30px, like Chrome */
+.tabbrowser-tab:not([pinned]) {
+  min-width: 30px !important;
+}
+
+/* Pinned tabs: 40px wide, icon centred, no room reserved for the title */
+.tabbrowser-tab[pinned] {
+  width: 40px !important;
+  min-width: 40px !important;
+  max-width: 40px !important;
+}
+
+.tabbrowser-tab[pinned] .tab-content {
+  padding-inline: 0 !important;
+  justify-content: center !important;
+}
+
+.tabbrowser-tab[pinned] .tab-label-container {
+  display: none !important;
+}
+
+/* Smaller inner padding so the icon stays centred in narrow tabs */
+.tab-content {
+  padding-inline: 6px !important;
+  overflow: hidden !important;
+}
+
+/* Keep the title from pushing the icon in a very narrow tab */
+.tab-label-container {
+  min-width: 0 !important;
+  overflow: hidden !important;
+}
+
+/* Hide the close button once it no longer fits in the tab */
+.tabbrowser-tab:not([pinned]) .tab-content {
+  container: tab-content / inline-size;
+}
+
+@container tab-content (width < 37px) {
+  .tab-close-button {
+    display: none !important;
+  }
+}

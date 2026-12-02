@@ -35,10 +35,10 @@ class PresetTests(PresetCase):
     def test_extending_chrome_parity_installs_its_features(self):
         result = self.install('extends = "chrome-parity"\n')
         self.assertEqual(0, result.returncode, result.stderr)
-        self.assert_golden(self.sandbox.profile / "user.js", "alt-no-menu.user.js")
+        self.assert_golden(self.sandbox.profile / "user.js", "chrome-parity.user.js")
 
     def test_config_overrides_a_preset_feature(self):
-        result = self.install('extends = "chrome-parity"\n[features]\nalt-no-menu = false\n')
+        result = self.install('extends = "chrome-parity"\n[features]\nalt-no-menu = false\npinned-tab-width = false\n')
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertEqual("", self.user_js())
 
@@ -49,7 +49,7 @@ class PresetTests(PresetCase):
 
     def test_user_dir_preset_can_extend_another_preset(self):
         self.sandbox.env["FIREFOX_CUSTOM_CONFIG_DIR"] = str(self.sandbox.root / "cfg")
-        self.sandbox.write("cfg/presets/mine.toml", 'extends = "chrome-parity"\n[features]\nalt-no-menu = false\n')
+        self.sandbox.write("cfg/presets/mine.toml", 'extends = "chrome-parity"\n[features]\nalt-no-menu = false\npinned-tab-width = false\n')
         result = self.install('extends = "mine"\n')
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertEqual("", self.user_js())

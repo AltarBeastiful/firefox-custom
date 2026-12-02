@@ -44,16 +44,33 @@ def _find_preset(name: str) -> Path:
 
 def resolve_features(data: dict, chain=()) -> dict:
     """Feature on/off table of a config or preset, with its `extends` preset underneath."""
-    features = {}
+    return _resolve(data, chain, "features")
+
+
+def resolve_options(data: dict) -> dict:
+    """Option values per feature ({feature: {option: value}}), presets underneath."""
+    return _resolve(data, (), "options")
+
+
+def _resolve(data: dict, chain: tuple, table: str) -> dict:
+    merged = {}
     name = data.get("extends")
     if name is not None:
         if not isinstance(name, str):
             raise ConfigError("'extends' must be a preset name")
         if name in chain:
             raise ConfigError(f"preset cycle: {' -> '.join((*chain, name))}")
-        features.update(resolve_features(_read(_find_preset(name), f"preset '{name}'"), (*chain, name)))
-    features.update(data.get("features", {}))
-    return features
+        merge_table(merged, _resolve(_read(_find_preset(name), f"preset '{name}'"), (*chain, name), table))
+    merge_table(merged, data.get(table, {}))
+    return merged
+
+
+def merge_table(base: dict, over: dict) -> None:
+    for key, value in over.items():
+        if isinstance(value, dict) and isinstance(base.get(key), dict):
+            base[key] = {**base[key], **value}
+        else:
+            base[key] = value
 
 
 def feature_search_dirs(config: dict, config_path: Path, core: Path) -> list:
