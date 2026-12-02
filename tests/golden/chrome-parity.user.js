@@ -23,5 +23,10 @@ user_pref("browser.urlbar.showSearchSuggestionsFirst", false);
 user_pref("browser.urlbar.suggest.trending", false);
 // feature: tab-sound-indicator
 // feature: pinned-tab-close
+// feature: gamma22-colors
+user_pref("gfx.color_management.mode", 1);
+user_pref("gfx.color_management.display_profile", "{DATA_DIR}/icc/srgb-gamma22-firefox.icc");
+user_pref("gfx.color_management.enablev4", false);
+user_pref("gfx.wayland.color-management", true);
 user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
 // END firefox-custom

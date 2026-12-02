@@ -1,4 +1,5 @@
 """Test harness: runs the installer CLI against a sandbox (temp profile + fake Firefox dir)."""
+import json
 import os
 import subprocess
 import sys
@@ -17,7 +18,8 @@ class Sandbox:
         self.install_dir = tmp / "firefox"
         self.profile.mkdir()
         self.install_dir.mkdir()
-        self.env: dict[str, str] = {}
+        self.data_dir = tmp / "data"  # user data directory (generated assets)
+        self.env: dict[str, str] = {"FIREFOX_CUSTOM_DATA_DIR": str(self.data_dir)}
         self.processes = self.write("processes.txt", "")  # fake running-process list
 
     def set_running(self, *names: str) -> None:
@@ -48,4 +50,5 @@ class CliTestCase(unittest.TestCase):
 
     def assert_golden(self, actual_path: Path, golden_name: str):
         expected = (GOLDEN / golden_name).read_text(encoding="utf-8")
+        expected = expected.replace("{DATA_DIR}", json.dumps(str(self.sandbox.data_dir))[1:-1])
         self.assertEqual(expected, actual_path.read_text(encoding="utf-8"))

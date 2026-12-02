@@ -1,0 +1,11 @@
+id = "gamma22-colors"
+title = "Gamma 2.2 colors"
+description = "Lighter, Chrome-like dark shades: Firefox uses a gamma 2.2 color profile generated for you (Linux/Wayland only)."
+category = "colors"
+platforms = ["linux"]
+root = false
+default = true
+tested_versions = ["161.0"]
+requires = []
+conflicts = []
+assets = ["srgb-gamma22-firefox.icc"]

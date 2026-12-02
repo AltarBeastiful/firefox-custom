@@ -10,6 +10,7 @@ from pathlib import Path
 
 from .config import ConfigError, feature_search_dirs, pref_line, resolve_features, resolve_options
 from .manifest import ManifestError, load_feature, option_value_error
+from . import assets as ff_assets
 from . import profiles as ff_profiles
 from . import system
 
@@ -154,6 +155,7 @@ class Plan:
     css: list = field(default_factory=list)
     keys: dict = field(default_factory=dict)
     scripts: list = field(default_factory=list)   # (feature id, autoconfig JS)
+    assets: list = field(default_factory=list)    # generated asset names (user data directory)
 
 
 def install(args) -> int:
@@ -192,8 +194,9 @@ def install(args) -> int:
             values = option_values(fid, manifest, option_config.get(fid, {}))
             plan.pref_lines.append(f"// feature: {fid}")
             plan.pref_lines += [f"// option: {name} = {v}" for name, v in values.items()]
+            plan.assets += manifest.get("assets", [])
             for text in payloads(folder, manifest, values, "prefs.js"):
-                plan.pref_lines += text.splitlines()
+                plan.pref_lines += substitute_assets(text).splitlines()
             for text in payloads(folder, manifest, values, "chrome.css"):
                 plan.css += [f"/* feature: {fid} */", *text.splitlines()]
             for text in payloads(folder, manifest, values, "autoconfig.js"):
@@ -220,6 +223,8 @@ def install(args) -> int:
     for target in targets:
         report_profile(target, len(targets))
         apply_install(target.path, plan)
+    if targets:
+        apply_assets(plan.assets, targets[0].path)
     if targets and config.get("autoconfig", True) and not args.no_autoconfig:
         try:
             apply_autoconfig(install_info, plan.scripts, targets[0].path)
@@ -265,6 +270,17 @@ def payloads(folder: Path, manifest: dict, values: dict, filename: str) -> list:
                 text = text.replace("{{" + name + "}}", str(values[name]))
         texts.append(text)
     return texts
+
+
+def substitute_assets(text: str) -> str:
+    """Replace `{{asset:name}}` by the (escaped) path the asset is generated at for this user."""
+    for name in ff_assets.ASSETS:
+        text = text.replace("{{asset:" + name + "}}", json.dumps(str(ff_assets.asset_path(name)))[1:-1])
+    return text
+
+
+def apply_assets(names: list, backup_profile: Path) -> None:
+    ff_assets.apply(names, lambda path: backup(backup_profile, path))
 
 
 def check_relations(loaded: dict) -> None:
@@ -359,6 +375,8 @@ def uninstall(args) -> int:
     for target in targets:
         report_profile(target, len(targets))
         uninstall_profile(target.path)
+    if targets:
+        apply_assets([], targets[0].path)
     install_info = system.detect_install(Path(args.install_dir) if args.install_dir else None,
                                          system.current_platform())
     if targets and install_info and install_info.supports_autoconfig:

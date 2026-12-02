@@ -12,6 +12,7 @@ address-bar-favicon = true
 urlbar-tweaks = true
 tab-sound-indicator = true
 pinned-tab-close = true
+gamma22-colors = true
 
 # Option values: the Chrome-like choice for each option.
 [options.pinned-tab-width]
