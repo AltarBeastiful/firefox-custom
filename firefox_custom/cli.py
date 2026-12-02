@@ -8,6 +8,7 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .config import ConfigError, feature_search_dirs, pref_line, resolve_features
 from .manifest import ManifestError, load_feature
 from . import profiles as ff_profiles
 from . import system
@@ -153,22 +154,29 @@ def install(args) -> int:
     except (OSError, tomllib.TOMLDecodeError) as e:
         print(f"error: cannot read config {args.config}: {e}", file=sys.stderr)
         return 2
-    enabled = [fid for fid, on in config.get("features", {}).items() if on]
+    try:
+        enabled = [fid for fid, on in resolve_features(config).items() if on]
+    except ConfigError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
     features_dir = Path(args.features_dir) if args.features_dir else BUILTIN_FEATURES
+    search = feature_search_dirs(config, Path(args.config).resolve(), features_dir)
+    loaded = {}
     plan = Plan()
     platform = system.current_platform()
     install_info = system.detect_install(Path(args.install_dir) if args.install_dir else None, platform)
     version = args.firefox_version or (install_info.version() if install_info else None)
     try:
         for fid in enabled:
-            folder = features_dir / fid
-            if not folder.is_dir():
-                raise ManifestError(f"unknown feature '{fid}' (no folder {folder})")
+            folder = next((d / fid for d in search if (d / fid).is_dir()), None)
+            if folder is None:
+                raise ManifestError(f"unknown feature '{fid}' (looked in {', '.join(map(str, search))})")
             manifest = load_feature(folder).manifest
             if platform not in manifest["platforms"]:
                 print(f"skipped feature {fid} (not supported on {platform}; "
                       f"supports {', '.join(manifest['platforms'])})")
                 continue
+            loaded[fid] = manifest
             warn_version(fid, manifest["tested_versions"], version)
             plan.pref_lines.append(f"// feature: {fid}")
             prefs = folder / "prefs.js"
@@ -183,7 +191,12 @@ def install(args) -> int:
             keys = folder / "keys.json"
             if keys.exists():
                 plan.keys.update(json.loads(keys.read_text(encoding="utf-8")))
-    except (ManifestError, json.JSONDecodeError) as e:
+        check_relations(loaded)
+        prefs = config.get("prefs", {})
+        if prefs:
+            plan.pref_lines.append("// personal prefs")
+            plan.pref_lines += [pref_line(k, v) for k, v in prefs.items()]
+    except (ManifestError, ConfigError, json.JSONDecodeError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
     if plan.css:
@@ -205,6 +218,17 @@ def install(args) -> int:
             print(f"error: {e}", file=sys.stderr)
             return 1
     return 0
+
+
+def check_relations(loaded: dict) -> None:
+    """Reject enabled features whose requires are missing or whose conflicts are enabled."""
+    for fid, manifest in loaded.items():
+        for need in manifest["requires"]:
+            if need not in loaded:
+                raise ManifestError(f"feature {fid} requires {need}, which is not enabled")
+        for other in manifest["conflicts"]:
+            if other in loaded:
+                raise ManifestError(f"feature {fid} conflicts with {other}; enable only one")
 
 
 def warn_version(fid, tested, version) -> None:

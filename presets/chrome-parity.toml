@@ -1,0 +1,4 @@
+# Shipped preset: the Chrome-parity feature set. New features join it by
+# adding a `<feature-id> = true` line below.
+[features]
+alt-no-menu = true
