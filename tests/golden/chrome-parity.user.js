@@ -15,5 +15,6 @@ user_pref("browser.newtabpage.activity-stream.widgets.sportsWidget.enabled", fal
 // feature: pinned-tab-width
 // option: width = larger
 user_pref("browser.tabs.tabMinWidth", 50);
+// feature: context-menus
 user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
 // END firefox-custom

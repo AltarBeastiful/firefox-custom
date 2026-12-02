@@ -7,6 +7,7 @@ restore-session = true
 web-apps = true
 clean-new-tab = true
 pinned-tab-width = true
+context-menus = true
 
 # Option values: the Chrome-like choice for each option.
 [options.pinned-tab-width]

@@ -1,0 +1,10 @@
+id = "context-menus"
+title = "Chrome-like context menus"
+description = "Chrome-style page, link and selected-text context menus (ordering, sizes, shortcut hints) and Translate Page in the page menu."
+category = "menus"
+platforms = ["linux", "windows", "macos"]
+root = true
+default = true
+tested_versions = ["161.0"]
+requires = []
+conflicts = []

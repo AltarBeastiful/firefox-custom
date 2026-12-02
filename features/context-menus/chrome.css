@@ -1,0 +1,154 @@
+@media (prefers-color-scheme: dark) {
+  #contentAreaContextMenu,
+  #contentAreaContextMenu menupopup {
+    --panel-background-color: #1d2223 !important;
+    --panel-text-color: #e1e3e3 !important;
+    --panel-separator-color: #40575b !important;
+    --panel-border-color: #1d2223 !important;
+  }
+
+  #contentAreaContextMenu :is(menu, menuitem)[_moz-menuactive]:not([disabled]) {
+    color: #e1e3e3 !important;
+    background-color: #31383a !important;
+  }
+
+  #contentAreaContextMenu :is(menu, menuitem)[disabled] {
+    color: #7d8485 !important;
+  }
+}
+
+/* Sizes measured on Chrome: 32px rows, text at 46px, 16px icons at 19px */
+#contentAreaContextMenu,
+#contentAreaContextMenu menupopup {
+  --panel-padding: 8px 0 !important;
+  --panel-border-radius: 8px !important;
+  --menuitem-border-radius: 0px !important;
+  --menuitem-margin: 0px !important;
+  font-size: 14px !important;
+}
+
+#contentAreaContextMenu :is(menu, menuitem):not(#context-navigation > menuitem) {
+  min-height: 32px !important;
+  padding-block: 0 !important;
+  padding-inline: 18px 20px !important;
+
+  /* Reserve the icon column on every row, so all labels line up */
+  > .menu-icon {
+    display: revert !important;
+    width: 16px !important;
+    height: 16px !important;
+    margin-inline: 0 12px !important;
+  }
+}
+
+#contentAreaContextMenu menuseparator {
+  padding: 8px 0 !important;
+}
+
+/* Widths measured on Chrome: link menu, selected text, page menu. Set on the
+   rows (2px less, for the menu border), so long labels can still widen it */
+#contentAreaContextMenu > :is(menu, menuitem) {
+  min-width: 302px !important;
+}
+
+#contentAreaContextMenu:has(> #context-copy:not([hidden])):has(> #context-paste[hidden]) > :is(menu, menuitem) {
+  min-width: 358px !important;
+}
+
+#contentAreaContextMenu:has(> #context-navigation:not([hidden])) > :is(menu, menuitem) {
+  min-width: 402px !important;
+}
+
+/* Shortcut hints */
+#context-copy::after { content: "Ctrl+C"; }
+#context-savepage::after { content: "Ctrl+S"; }
+#context-viewsource::after { content: "Ctrl+U"; }
+#context-copy::after,
+#context-savepage::after,
+#context-viewsource::after {
+  margin-inline-start: 3em;
+  opacity: 0.8;
+}
+
+/* Entries Chrome does not have */
+#context-take-screenshot,
+#context-use-mini-window,
+#context-sep-screenshots,
+#context-copy-clean-link-to-highlight,
+#context-searchselect-private,
+#context-viewpartialsource-selection,
+#context-inspect-a11y,
+/* "Select All" stays in text fields */
+#contentAreaContextMenu:has(> #context-paste[hidden]) > :is(#context-selectall, #context-sep-selectall),
+#context-sep-sendpagetodevice:has(+ #context-sendpagetodevice[hidden]),
+#context-sep-bidi:has(+ #context-bidi-text-direction-toggle[hidden]),
+#context-media-eme-separator:has(+ #context-media-eme-learnmore[hidden]),
+/* Same on images and videos, then inside frames */
+#context-sep-setbackground:has(+ #context-setDesktopBackground[hidden]),
+#spell-separator:has(+ #spell-check-enabled[hidden]) {
+  display: none !important;
+}
+
+/* Firefox hides these separators based on its own item order; keep the one
+   before the extension entries and the one before View Source / Inspect */
+#contentAreaContextMenu > menuseparator:not([id]),
+#inspect-separator {
+  display: flex !important;
+}
+
+/* Chrome puts View Source and Inspect after the extension entries */
+#inspect-separator { order: 10; }
+#context-viewsource { order: 11; }
+#context-inspect { order: 12; }
+
+/* Selected text: Copy, Link to Highlight, Search, Print, Translate */
+#contentAreaContextMenu:has(> #context-copy:not([hidden])):has(> #context-paste[hidden]) {
+  > #context-copy { order: -5; }
+  > #context-copy-link-to-highlight { order: -4; }
+  > #context-searchselect { order: -3; }
+  > #context-print-selection { order: -2; }
+  > #context-translate-selection { order: -1; }
+  > :is(#context-sep-highlights, #context-remove-highlight) {
+    display: none !important;
+  }
+}
+
+/* Links, in Chrome's order. Above the selected text entries if both show */
+#contentAreaContextMenu:has(> #context-openlinkintab:not([hidden])) {
+  > #context-openlinkintab { order: -30; }
+  > #context-openlink { order: -29; }
+  > #context-openlinkinsplitview { order: -28; }
+  > #context-openlinkprivate { order: -27; }
+  > :is(#context-openlinkincontainertab, #context-openlinkinusercontext-menu) { order: -26; }
+  > #context-sep-open { order: -25; }
+  > #context-savelink { order: -24; }
+  > :is(#context-copyemail, #context-copyphone, #context-copylink) { order: -23; }
+  > #context-sep-copylink { order: -22; }
+}
+
+/* Link without selected text: no search or translation, as in Chrome */
+#contentAreaContextMenu:has(> #context-openlinkintab:not([hidden])):has(> #context-copy[hidden]) {
+  > :is(#context-searchselect, #context-translate-selection) {
+    display: none !important;
+  }
+}
+
+/* Plain link: the line above the add-on entries or Inspect is enough. Image and
+   video links keep this one, above their own entries */
+#contentAreaContextMenu:has(> #context-openlinkintab:not([hidden])):has(> #context-copy[hidden]):has(> #context-viewimage[hidden]):has(> #context-viewvideo[hidden]) > #context-sep-copylink {
+  display: none !important;
+}
+
+/* Link entries Chrome does not have ("Open Link" shows for a selected URL) */
+#context-openlinkincurrent,
+#context-previewlink,
+#context-bookmarklink,
+#context-stripOnShareLink,
+#context-sendlinktodevice,
+#context-sep-sendlinktodevice,
+/* Doubled line outside text fields */
+#contentAreaContextMenu:has(> #context-paste[hidden]) > #frame-sep:has(+ #frame[hidden]) {
+  display: none !important;
+}
+
+
