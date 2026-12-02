@@ -10,6 +10,26 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 GOLDEN = Path(__file__).resolve().parent / "golden"
 
+PROFILES_INI = """[Install4F96D1932A9F858E]
+Default=Profiles/abc.default-release
+Locked=1
+
+[Profile1]
+Name=work
+IsRelative=1
+Path=Profiles/work.profile
+
+[Profile0]
+Name=default-release
+IsRelative=1
+Path=Profiles/abc.default-release
+Default=1
+
+[General]
+StartWithLastProfile=1
+Version=2
+"""
+
 
 class Sandbox:
     def __init__(self, tmp: Path):
@@ -19,7 +39,9 @@ class Sandbox:
         self.profile.mkdir()
         self.install_dir.mkdir()
         self.data_dir = tmp / "data"  # user data directory (generated assets)
-        self.env: dict[str, str] = {"FIREFOX_CUSTOM_DATA_DIR": str(self.data_dir)}
+        self.home = tmp / "home"  # keeps the real ~/.mozilla out of every test
+        self.home.mkdir()
+        self.env: dict[str, str] = {"FIREFOX_CUSTOM_DATA_DIR": str(self.data_dir), "HOME": str(self.home)}
         self.processes = self.write("processes.txt", "")  # fake running-process list
 
     def set_running(self, *names: str) -> None:

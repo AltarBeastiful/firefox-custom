@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 STATE_NAME = "firefox-custom-assets.json"
+RESTORE_NAME = "firefox-custom-assets-restore.json"  # foreign files we replaced -> their backup
 
 
 def data_dir() -> Path:
@@ -85,12 +86,25 @@ def read_state() -> list:
         return []
 
 
+def _restore_path() -> Path:
+    return data_dir() / RESTORE_NAME
+
+
+def _read_restore() -> dict:
+    try:
+        return json.loads(_restore_path().read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
 def apply(names: list, backup) -> None:
     """Make the data directory hold exactly the assets `names` (and no others of ours).
 
-    `backup(path)` saves a file before it is replaced or removed.
+    `backup(path)` saves a file before it is replaced or removed and returns the copy.
+    A foreign file we replace is put back once its asset is no longer wanted.
     """
     owned = read_state()
+    replaced = _read_restore()
     wanted = {str(asset_path(n)): ASSETS[n][1] for n in names}
     for old in owned:
         if old not in wanted and Path(old).exists():
@@ -102,9 +116,19 @@ def apply(names: list, backup) -> None:
             if path.read_bytes() == data:
                 continue
             if path_str not in owned:
-                backup(path)
+                replaced.setdefault(path_str, str(backup(path)))
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
+    for path_str in [p for p in replaced if p not in wanted]:
+        saved = Path(replaced.pop(path_str))
+        if saved.exists():
+            Path(path_str).parent.mkdir(parents=True, exist_ok=True)
+            Path(path_str).write_bytes(saved.read_bytes())
+    if replaced:
+        _restore_path().parent.mkdir(parents=True, exist_ok=True)
+        _restore_path().write_text(json.dumps(replaced), encoding="utf-8")
+    elif _restore_path().exists():
+        _restore_path().unlink()
     if wanted:
         _state_path().parent.mkdir(parents=True, exist_ok=True)
         _state_path().write_text(json.dumps(sorted(wanted)), encoding="utf-8")

@@ -18,7 +18,7 @@ LINUX_CANDIDATES = ["/usr/lib/firefox", "/usr/lib/firefox-esr", "/opt/firefox",
                     "/var/lib/flatpak/app/org.mozilla.firefox/current/active/files/lib/firefox"]
 
 
-class SystemError_(Exception):
+class PrivilegedCommandError(Exception):
     pass
 
 
@@ -78,9 +78,20 @@ class Install:
         return None
 
 
+def default_install_candidates(platform: str) -> list:
+    """Where Firefox is normally installed on `platform`."""
+    if platform == "windows":
+        roots = (os.environ.get("ProgramFiles", r"C:\Program Files"),
+                 os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)"))
+        return [Path(root) / "Mozilla Firefox" for root in roots]
+    if platform == "macos":
+        return [Path(os.environ.get("FIREFOX_CUSTOM_APPLICATIONS", "/Applications")) / "Firefox.app"]
+    return [Path(c) for c in LINUX_CANDIDATES]
+
+
 def detect_install(path: Path | None, platform: str) -> Install | None:
     if path is None:
-        found = [Path(c) for c in LINUX_CANDIDATES if Path(c).is_dir()] if platform == "linux" else []
+        found = [c for c in default_install_candidates(platform) if c.is_dir()]
         if not found:
             return None
         path = found[0]
@@ -108,7 +119,7 @@ def _sudo():
 def _run_root(cmd) -> None:
     print(f"using sudo: {' '.join(cmd)}")
     if subprocess.run(_sudo() + cmd).returncode != 0:
-        raise SystemError_(f"command failed: {' '.join(cmd)}")
+        raise PrivilegedCommandError(f"command failed: {' '.join(cmd)}")
 
 
 def write_file(dest: Path, text: str) -> None:

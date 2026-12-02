@@ -1,4 +1,5 @@
 """Feature manifest loading and validation."""
+import re
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
@@ -16,6 +17,23 @@ REQUIRED = {
     "platforms": list, "root": bool, "default": bool,
     "tested_versions": list, "requires": list, "conflicts": list,
 }
+
+
+# tested_versions entries: "161" or "161.0" (that major version), "160-165" (inclusive major range)
+VERSION_ENTRY = re.compile(r"^\d+(\.\d+)*$|^\d+-\d+$")
+
+
+def tested_covers(tested: list, version: str) -> bool:
+    """True when the Firefox `version` falls inside one of the `tested_versions` entries."""
+    try:
+        major = int(version.split(".")[0])
+    except ValueError:
+        return False
+    for entry in tested:
+        low, _, high = entry.partition("-")
+        if int(low.split(".")[0]) <= major <= int(high or low.split(".")[0]):
+            return True
+    return False
 
 
 class ManifestError(Exception):
@@ -51,6 +69,10 @@ def load_feature(folder: Path) -> Feature:
         raise ManifestError(f"{folder.name}: unknown platform(s) {sorted(bad)}")
     if "layout" in data and data["layout"] not in LAYOUTS:
         raise ManifestError(f"{folder.name}: field 'layout' must be one of {', '.join(sorted(LAYOUTS))}")
+    for entry in data["tested_versions"]:
+        if not isinstance(entry, str) or not VERSION_ENTRY.match(entry):
+            raise ManifestError(f"{folder.name}: tested_versions entry {entry!r} must be a major "
+                                "version like \"161\" or \"161.0\", or a range like \"160-165\"")
     assets = data.get("assets", [])
     if not isinstance(assets, list) or any(a not in ASSETS for a in assets):
         raise ManifestError(f"{folder.name}: field 'assets' must list known assets ({', '.join(ASSETS)})")

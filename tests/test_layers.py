@@ -1,4 +1,5 @@
 import json
+import stat
 
 from tests.harness import CliTestCase
 
@@ -9,16 +10,17 @@ category = "tabs"
 platforms = {platforms}
 root = {root}
 default = true
-tested_versions = ["161.0"]
+tested_versions = {tested}
 requires = []
 conflicts = []
 """
 
 
 class LayerCase(CliTestCase):
-    def feature(self, fid, files=None, platforms='["linux", "windows", "macos"]', root="false"):
+    def feature(self, fid, files=None, platforms='["linux", "windows", "macos"]', root="false",
+                tested='["161.0"]'):
         self.sandbox.write(f"feats/{fid}/manifest.toml",
-                           MANIFEST.format(id=fid, platforms=platforms, root=root))
+                           MANIFEST.format(id=fid, platforms=platforms, root=root, tested=tested))
         for name, text in (files or {}).items():
             self.sandbox.write(f"feats/{fid}/{name}", text)
 
@@ -232,7 +234,6 @@ class AutoconfigTests(LayerCase):
 
     def test_root_only_for_unwritable_install_dir(self):
         import os
-        import stat
         if os.geteuid() == 0:
             self.skipTest("running as root")
         log = self.sandbox.root / "sudo.log"
@@ -326,3 +327,128 @@ class VersionTests(LayerCase):
     def test_version_option_overrides_detection(self):
         result = self.install(["p"], "--firefox-version", "99.0")
         self.assertIn("99.0", result.stderr)
+
+
+class VersionRangeTests(LayerCase):
+    def run_with(self, tested, version):
+        self.feature("p", {"chrome.css": "#p {}\n"}, tested=tested)
+        return self.install(["p"], "--firefox-version", version)
+
+    def test_plain_major_matches_any_minor(self):
+        self.assertEqual("", self.run_with('["161"]', "161.3.1").stderr)
+        self.assertIn("warning", self.run_with('["161"]', "162.0").stderr)
+
+    def test_range_is_inclusive_on_major_versions(self):
+        for version in ("160.0", "163.2", "165.0.1"):
+            self.assertEqual("", self.run_with('["160-165"]', version).stderr, version)
+        for version in ("159.9", "166.0"):
+            self.assertIn("warning", self.run_with('["160-165"]', version).stderr, version)
+
+    def test_range_mixed_with_plain_entries(self):
+        self.assertEqual("", self.run_with('["150.0", "160-165"]', "150.4").stderr)
+        self.assertEqual("", self.run_with('["150.0", "160-165"]', "163.0").stderr)
+        self.assertIn("warning", self.run_with('["150.0", "160-165"]', "155.0").stderr)
+
+    def test_malformed_entry_is_rejected(self):
+        result = self.run_with('["latest"]', "161.0")
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("tested_versions", result.stderr)
+
+    def test_unknown_version_prints_a_note(self):
+        self.feature("p", {"chrome.css": "#p {}\n"})
+        result = self.install(["p"])
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn("could not determine", (result.stdout + result.stderr).lower())
+
+    def test_known_version_prints_no_note(self):
+        result = self.run_with('["161"]', "161.0")
+        self.assertNotIn("could not determine", (result.stdout + result.stderr).lower())
+
+
+class DefaultInstallLocationTests(LayerCase):
+    def status(self, platform, **env):
+        self.sandbox.env.update(FIREFOX_CUSTOM_PLATFORM=platform, **env)
+        return self.sandbox.run("status", "--profile", str(self.sandbox.profile))
+
+    def test_windows_program_files_is_detected(self):
+        (self.sandbox.root / "pf" / "Mozilla Firefox").mkdir(parents=True)
+        out = self.status("windows", ProgramFiles=str(self.sandbox.root / "pf")).stdout
+        self.assertIn("(windows)", out)
+
+    def test_windows_x86_program_files_is_detected(self):
+        (self.sandbox.root / "pf86" / "Mozilla Firefox").mkdir(parents=True)
+        out = self.status("windows", ProgramFiles=str(self.sandbox.root / "none"),
+                          **{"ProgramFiles(x86)": str(self.sandbox.root / "pf86")}).stdout
+        self.assertIn("(windows)", out)
+
+    def test_macos_applications_is_detected(self):
+        (self.sandbox.root / "apps" / "Firefox.app" / "Contents" / "Resources").mkdir(parents=True)
+        out = self.status("macos", FIREFOX_CUSTOM_APPLICATIONS=str(self.sandbox.root / "apps")).stdout
+        self.assertIn("(macos)", out)
+
+    def test_nothing_found_prints_no_autoconfig_line(self):
+        out = self.status("windows", ProgramFiles=str(self.sandbox.root / "none"),
+                          **{"ProgramFiles(x86)": str(self.sandbox.root / "none")}).stdout
+        self.assertNotIn("autoconfig", out)
+
+
+class RestoreTests(LayerCase):
+    def round_trip(self, files, feature_files, extra_check=None):
+        self.feature("a", feature_files)
+        for path, data in files.items():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+        self.assertEqual(0, self.install(["a"]).returncode)
+        self.assertEqual(0, self.cmd("uninstall").returncode)
+        for path, data in files.items():
+            self.assertTrue(path.exists(), path)
+            self.assertEqual(data, path.read_bytes(), path)
+
+    @property
+    def user_js(self):
+        return self.sandbox.profile / "user.js"
+
+    def test_empty_user_js_comes_back_empty(self):
+        self.round_trip({self.user_js: b""}, {"chrome.css": "#a {}\n"})
+
+    def test_empty_css_comes_back_empty(self):
+        self.round_trip({self.css: b""}, {"chrome.css": "#a {}\n"})
+
+    def test_css_without_trailing_newline_comes_back_exact(self):
+        self.round_trip({self.css: b"#mine {}"}, {"chrome.css": "#a {}\n"})
+
+    def test_keys_file_comes_back_byte_exact(self):
+        self.round_trip({self.keys: b'{"key_mine":{"key":"9"}}'}, {"keys.json": '{"key_a": {"key": "1"}}'})
+
+    def test_empty_keys_object_comes_back(self):
+        self.round_trip({self.keys: b"{}"}, {"keys.json": '{"key_a": {"key": "1"}}'})
+
+    def test_absent_files_stay_absent(self):
+        self.feature("a", {"chrome.css": "#a {}\n", "keys.json": '{"k": {"key": "1"}}'})
+        self.install(["a"])
+        self.cmd("uninstall")
+        self.assertFalse(self.user_js.exists() or self.css.exists() or self.keys.exists())
+
+    def test_user_edit_after_install_wins_over_backup(self):
+        self.feature("a", {"chrome.css": "#a {}\n"})
+        self.user_js.write_text("", encoding="utf-8")
+        self.install(["a"])
+        with self.user_js.open("a", encoding="utf-8") as f:
+            f.write('user_pref("later", 1);\n')
+        self.cmd("uninstall")
+        self.assertEqual('user_pref("later", 1);\n', self.user_js.read_text(encoding="utf-8"))
+
+    def test_reinstall_keeps_the_first_original(self):
+        self.feature("a", {"chrome.css": "#a {}\n"})
+        self.user_js.write_text("", encoding="utf-8")
+        self.install(["a"])
+        self.install(["a"])
+        self.cmd("uninstall")
+        self.assertEqual(b"", self.user_js.read_bytes())
+
+    def test_uninstall_leaves_no_bookkeeping_behind(self):
+        self.feature("a", {"chrome.css": "#a {}\n"})
+        self.user_js.write_text("", encoding="utf-8")
+        self.install(["a"])
+        self.cmd("uninstall")
+        self.assertEqual(["firefox-custom-backups", "user.js"], sorted(p.name for p in self.sandbox.profile.iterdir()))

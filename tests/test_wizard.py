@@ -1,7 +1,6 @@
 import tomllib
 
-from tests.test_profiles import PROFILES_INI
-from tests.harness import CliTestCase
+from tests.harness import PROFILES_INI, CliTestCase
 
 ENTER = "\n"
 FEATURES, OPTIONS, ROOT, PROFILE = 0, 1, 2, 3

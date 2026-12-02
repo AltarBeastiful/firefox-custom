@@ -31,6 +31,7 @@ platforms = ["linux", "windows", "macos"]
 root = false                   # true when it needs the autoconfig (root) layer
 default = true                 # on by default in the wizard
 tested_versions = ["161.0"]    # Firefox versions it was verified on; others get a warning
+                                # entries: "161" or "161.0" (any 161.x), or "160-165" (inclusive majors)
 requires = []                  # ids of features that must also be on
 conflicts = []                 # ids of features that cannot be on together
 layout = "azerty"              # optional: keyboard-layout-specific feature (only azerty today)

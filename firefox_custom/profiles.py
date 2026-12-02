@@ -118,6 +118,12 @@ def select_all(firefox_dir: Path) -> list[Profile]:
     return profiles
 
 
+def report_profile(profile: Profile, total: int) -> None:
+    """Announce which profile is being worked on when there are several."""
+    if total > 1:
+        print(f"== profile {profile.name} ({profile.path}) ==")
+
+
 def last_used(profile: Profile) -> str:
     for name in ("prefs.js", "times.json"):
         f = profile.path / name

@@ -36,6 +36,25 @@ python3 -m firefox_custom uninstall          # removes everything installed
 Add `--no-autoconfig` to stay on the profile layer (no root needed). Close
 Firefox before installing.
 
+**Root.** Only features marked `root = true` (the autoconfig layer) write into
+Firefox's install directory, and only then is `sudo` used, and only when that
+directory is not writable. Everything else lives in your profile and needs no
+root. Snap Firefox does not support the autoconfig layer.
+
+**Tested versions.** Each feature lists the Firefox versions it was verified on
+in `tested_versions`: `"161"` or `"161.0"` (any 161.x) or an inclusive range of
+major versions such as `"160-165"`. Installing on another version prints a
+warning and still installs. If the version cannot be determined (no
+`application.ini`), a note says so; pass `--firefox-version` to set it.
+
+**Uninstall.** `uninstall` removes the managed blocks and restores files the
+installer replaced or deleted from `firefox-custom-backups` (an empty `user.js`
+comes back empty; a file you changed after installing is left as you changed
+it). The shared autoconfig files and generated assets (such as the ICC profile)
+belong to every profile, so uninstalling one profile keeps them while another
+profile in `profiles.ini` still has features installed, and says so; the last
+profile removes them (a foreign file the installer replaced there is restored).
+
 ## Documentation
 
 - [Switching from Chrome](docs/switching-from-chrome.md): the guide for new Firefox users

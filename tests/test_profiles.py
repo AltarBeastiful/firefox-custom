@@ -1,28 +1,9 @@
 import os
 import time
 
-from tests.harness import CliTestCase
+from tests.harness import PROFILES_INI, CliTestCase
 
 ON = '[features]\nalt-no-menu = true\n'
-PROFILES_INI = """[Install4F96D1932A9F858E]
-Default=Profiles/abc.default-release
-Locked=1
-
-[Profile1]
-Name=work
-IsRelative=1
-Path=Profiles/work.profile
-
-[Profile0]
-Name=default-release
-IsRelative=1
-Path=Profiles/abc.default-release
-Default=1
-
-[General]
-StartWithLastProfile=1
-Version=2
-"""
 
 
 class ProfileCase(CliTestCase):
@@ -170,3 +151,63 @@ class InteractiveListTests(ProfileCase):
         self.assertNotEqual(0, r.returncode)
         self.assertFalse(self.customized(self.default))
         self.assertFalse(self.customized(self.work))
+
+
+class SharedLayerScopeTests(ProfileCase):
+    BOTH = "[features]\ngamma22-colors = true\ncontext-menus = true\n"
+
+    def setUp(self):
+        super().setUp()
+        self.install_dir = self.sandbox.install_dir
+        self.icc = self.sandbox.data_dir / "icc" / "srgb-gamma22-firefox.icc"
+
+    def put(self, profile):
+        r = self.install("--profile", str(profile), "--install-dir", str(self.install_dir),
+                         config=self.BOTH)
+        self.assertEqual(0, r.returncode, r.stderr)
+
+    def remove(self, profile):
+        return self.sandbox.run("uninstall", "--firefox-dir", str(self.ff), "--profile", str(profile),
+                                "--install-dir", str(self.install_dir))
+
+    def test_other_customized_profile_keeps_shared_layer(self):
+        self.put(self.default)
+        self.put(self.work)
+        r = self.remove(self.work)
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertTrue(self.icc.exists())
+        self.assertTrue((self.install_dir / "mozilla.cfg").exists())
+        self.assertIn("kept", r.stdout.lower())
+        self.assertIn("default-release", r.stdout)
+        self.assertFalse(self.customized(self.work))
+
+    def test_last_customized_profile_removes_shared_layer(self):
+        self.put(self.default)
+        self.put(self.work)
+        self.remove(self.work)
+        r = self.remove(self.default)
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertFalse(self.icc.exists())
+        self.assertFalse((self.install_dir / "mozilla.cfg").exists())
+
+    def test_single_profile_removes_shared_layer(self):
+        self.put(self.default)
+        self.remove(self.default)
+        self.assertFalse(self.icc.exists())
+        self.assertFalse((self.install_dir / "mozilla.cfg").exists())
+
+    def test_all_profiles_removes_shared_layer(self):
+        self.put(self.default)
+        self.put(self.work)
+        r = self.sandbox.run("uninstall", "--firefox-dir", str(self.ff), "--all-profiles",
+                             "--install-dir", str(self.install_dir))
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertFalse(self.icc.exists())
+        self.assertFalse((self.install_dir / "mozilla.cfg").exists())
+
+    def test_profile_outside_profiles_ini_removes_shared_layer(self):
+        elsewhere = self.sandbox.root / "elsewhere"
+        elsewhere.mkdir()
+        self.put(elsewhere)
+        self.sandbox.run("uninstall", "--profile", str(elsewhere), "--install-dir", str(self.install_dir))
+        self.assertFalse(self.icc.exists())

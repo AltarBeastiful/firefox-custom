@@ -81,6 +81,20 @@ class Gamma22Tests(Gamma22Case):
         self.assertEqual(first, self.icc.read_bytes())
         self.assertEqual(1, len(list((self.sandbox.profile / "firefox-custom-backups").rglob(ICC_NAME))))
 
+    def test_uninstall_restores_the_foreign_file_it_replaced(self):
+        self.icc.parent.mkdir(parents=True)
+        self.icc.write_bytes(b"someone else's profile")
+        self.install()
+        self.assertEqual(0, self.uninstall().returncode)
+        self.assertEqual(b"someone else's profile", self.icc.read_bytes())
+
+    def test_disabling_feature_restores_the_foreign_file_too(self):
+        self.icc.parent.mkdir(parents=True)
+        self.icc.write_bytes(b"someone else's profile")
+        self.install()
+        self.install("[features]\ngamma22-colors = false\n")
+        self.assertEqual(b"someone else's profile", self.icc.read_bytes())
+
     def test_part_of_chrome_parity(self):
         self.assertEqual(0, self.install('extends = "chrome-parity"\n').returncode)
         self.assertTrue(self.icc.is_file())
