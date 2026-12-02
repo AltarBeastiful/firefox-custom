@@ -5,6 +5,8 @@ from pathlib import Path
 
 CATEGORIES = {"tabs", "menus", "address bar", "colors", "keyboard", "new tab", "privacy", "startup"}
 PLATFORMS = {"linux", "windows", "macos"}
+# Keyboard layouts a feature may be specific to (optional `layout` manifest field).
+LAYOUTS = {"azerty"}
 
 # field name -> expected type
 REQUIRED = {
@@ -45,6 +47,8 @@ def load_feature(folder: Path) -> Feature:
     bad = set(data["platforms"]) - PLATFORMS
     if bad:
         raise ManifestError(f"{folder.name}: unknown platform(s) {sorted(bad)}")
+    if "layout" in data and data["layout"] not in LAYOUTS:
+        raise ManifestError(f"{folder.name}: field 'layout' must be one of {', '.join(sorted(LAYOUTS))}")
     if "options" in data and not isinstance(data["options"], dict):
         raise ManifestError(f"{folder.name}: field 'options' must be a table")
     for name, opt in data.get("options", {}).items():

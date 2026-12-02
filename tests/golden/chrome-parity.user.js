@@ -21,5 +21,7 @@ user_pref("browser.tabs.tabMinWidth", 50);
 user_pref("browser.urlbar.autoFill.adaptiveHistory.enabled", true);
 user_pref("browser.urlbar.showSearchSuggestionsFirst", false);
 user_pref("browser.urlbar.suggest.trending", false);
+// feature: tab-sound-indicator
+// feature: pinned-tab-close
 user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
 // END firefox-custom

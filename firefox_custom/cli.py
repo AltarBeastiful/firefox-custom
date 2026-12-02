@@ -186,6 +186,8 @@ def install(args) -> int:
                       f"supports {', '.join(manifest['platforms'])})")
                 continue
             loaded[fid] = manifest
+            if "layout" in manifest:
+                print(f"note: feature {fid} is specific to the {manifest['layout']} keyboard layout")
             warn_version(fid, manifest["tested_versions"], version)
             values = option_values(fid, manifest, option_config.get(fid, {}))
             plan.pref_lines.append(f"// feature: {fid}")

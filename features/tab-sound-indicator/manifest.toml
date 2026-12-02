@@ -1,0 +1,10 @@
+id = "tab-sound-indicator"
+title = "Chrome-like tab sound indicator"
+description = "A small non-clickable sound icon on tabs playing audio, replacing the favicon when space is short, as in Chrome."
+category = "tabs"
+platforms = ["linux", "windows", "macos"]
+root = true
+default = true
+tested_versions = ["161.0"]
+requires = []
+conflicts = []

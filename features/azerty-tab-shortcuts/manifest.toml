@@ -1,0 +1,11 @@
+id = "azerty-tab-shortcuts"
+title = "AZERTY Ctrl+1-9 tab switching"
+description = "Ctrl+1 to Ctrl+9 switch tabs without Shift on an AZERTY keyboard, as Chrome does. Layout-specific: not part of the chrome-parity preset."
+category = "keyboard"
+platforms = ["linux", "windows", "macos"]
+layout = "azerty"
+root = false
+default = false
+tested_versions = ["161.0"]
+requires = []
+conflicts = []

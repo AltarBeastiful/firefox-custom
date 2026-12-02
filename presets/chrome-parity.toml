@@ -10,6 +10,8 @@ pinned-tab-width = true
 context-menus = true
 address-bar-favicon = true
 urlbar-tweaks = true
+tab-sound-indicator = true
+pinned-tab-close = true
 
 # Option values: the Chrome-like choice for each option.
 [options.pinned-tab-width]

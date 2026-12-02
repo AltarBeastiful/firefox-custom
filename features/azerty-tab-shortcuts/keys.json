@@ -1,0 +1,38 @@
+{
+  "key_selectTab1": {
+    "modifiers": "accel",
+    "key": "&"
+  },
+  "key_selectTab2": {
+    "modifiers": "accel",
+    "key": "É"
+  },
+  "key_selectTab3": {
+    "modifiers": "accel",
+    "key": "\""
+  },
+  "key_selectTab4": {
+    "modifiers": "accel",
+    "key": "'"
+  },
+  "key_selectTab5": {
+    "modifiers": "accel",
+    "key": "("
+  },
+  "key_selectTab6": {
+    "modifiers": "accel",
+    "key": "-"
+  },
+  "key_selectTab7": {
+    "modifiers": "accel",
+    "key": "È"
+  },
+  "key_selectTab8": {
+    "modifiers": "accel",
+    "key": "_"
+  },
+  "key_selectLastTab": {
+    "modifiers": "accel",
+    "key": "Ç"
+  }
+}

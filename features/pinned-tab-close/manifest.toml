@@ -1,0 +1,10 @@
+id = "pinned-tab-close"
+title = "Ctrl+W twice closes a pinned tab"
+description = "Closing a pinned tab with the keyboard needs a second Ctrl+W within two seconds, announced by a toast, as in Chrome."
+category = "tabs"
+platforms = ["linux", "windows", "macos"]
+root = true
+default = true
+tested_versions = ["161.0"]
+requires = []
+conflicts = []

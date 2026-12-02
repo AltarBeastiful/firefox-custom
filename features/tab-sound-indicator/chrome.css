@@ -1,0 +1,132 @@
+/* The container the width queries below measure. Also declared by the
+   pinned-tab-width feature; the duplicate is harmless and keeps this one standalone. */
+.tabbrowser-tab:not([pinned]) .tab-content {
+  container: tab-content / inline-size;
+}
+
+/* Chrome-like sound indicator: a plain (non-clickable) icon to the right of the
+   title that replaces the favicon when both do not fit */
+.tab-audio-button {
+  pointer-events: none !important;
+  order: 1;
+  width: 16px !important;
+  min-width: 0 !important;
+  --tab-content-button-size: 16px;
+  margin-inline: 2px 0 !important;
+}
+
+.tab-note-icon,
+.tab-close-button {
+  order: 2;
+}
+
+/* Pinned tabs: the indicator always replaces the favicon */
+#tabbrowser-tabs[orient="horizontal"] .tabbrowser-tab[pinned] {
+  .tab-icon-stack:is([soundplaying], [muted], [activemedia-blocked]):not([sharing], [crashed]) {
+    display: none !important;
+  }
+
+  .tab-audio-button:is([soundplaying], [muted], [activemedia-blocked]):not([crashed]) {
+    display: flex !important;
+    margin: 0 !important;
+    background-position: center !important;
+    background-size: 12px !important;
+    background-repeat: no-repeat !important;
+    -moz-context-properties: fill;
+    fill: currentColor;
+  }
+
+  .tab-audio-button[soundplaying] {
+    background-image: url("chrome://browser/skin/tabbrowser/tab-audio-playing-small.svg") !important;
+  }
+
+  .tab-audio-button[muted] {
+    background-image: url("chrome://browser/skin/tabbrowser/tab-audio-muted-small.svg") !important;
+  }
+
+  .tab-audio-button[activemedia-blocked] {
+    background-image: url("chrome://browser/skin/tabbrowser/tab-audio-blocked-circle-12.svg") !important;
+  }
+
+  .tab-content:has(> .tab-icon-stack:is([soundplaying], [muted], [activemedia-blocked]):not([sharing], [crashed])) {
+    justify-content: center;
+  }
+}
+
+/* Wide tabs: keep the usual gap between favicon and title */
+@container tab-content (width >= 64px) {
+  .tab-icon-stack {
+    --tab-icon-margin-inline-end: 5.5px;
+  }
+}
+
+/* Room for favicon + indicator, but no longer for the close button */
+@container tab-content (width < 56px) {
+  .tab-content:has(> .tab-audio-button:is([soundplaying], [muted], [activemedia-blocked])) > .tab-close-button {
+    display: none !important;
+  }
+}
+
+/* Room for a single icon: the indicator */
+@container tab-content (width < 36px) {
+  .tab-icon-stack:is([soundplaying], [muted], [activemedia-blocked]):not([sharing], [crashed]) {
+    display: none !important;
+  }
+
+  .tab-audio-button {
+    margin-inline: auto !important;
+  }
+
+  .tab-content:has(> .tab-icon-stack:is([soundplaying], [muted], [activemedia-blocked]):not([sharing], [crashed])) > .tab-label-container {
+    display: none !important;
+  }
+}
+
+/* On hover, the selected tab still offers closing: in place of the indicator,
+   or alone and centred in a very narrow tab */
+@container tab-content (width < 56px) {
+  .tabbrowser-tab:hover .tab-content[selected]:has(> .tab-audio-button:is([soundplaying], [muted], [activemedia-blocked])) {
+    > .tab-audio-button {
+      display: none !important;
+    }
+
+    > .tab-close-button {
+      display: revert !important;
+      margin-inline: auto 0 !important;
+    }
+  }
+}
+
+@container tab-content (width < 37px) {
+  .tabbrowser-tab:hover .tab-content[selected] {
+    > .tab-icon-stack,
+    > .tab-audio-button,
+    > .tab-label-container,
+    > .tab-note-icon {
+      display: none !important;
+    }
+
+    > .tab-close-button {
+      display: revert !important;
+      width: 16px !important;
+      height: 16px !important;
+      padding: 2px !important;
+      margin: 0 auto !important;
+    }
+  }
+}
+
+/* When no letter of the title is readable any more, centre the favicon. Tabs
+   without an icon keep their title */
+@container tab-content (width < 32px) {
+  .tab-content:has(> .tab-icon-stack:is([busy]), > .tab-icon-stack > .tab-icon-image[src]) {
+    > .tab-label-container {
+      display: none !important;
+    }
+
+    > .tab-icon-stack {
+      --tab-icon-margin-inline-end: 0px;
+      margin-inline-start: calc((100cqi - 16px) / 2) !important;
+    }
+  }
+}
