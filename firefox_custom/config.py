@@ -5,7 +5,7 @@ import sys
 import tomllib
 from pathlib import Path
 
-BUILTIN_PRESETS = Path(__file__).resolve().parent.parent / "presets"
+BUILTIN_PRESETS = Path(__file__).resolve().parent / "presets"
 
 
 class ConfigError(Exception):

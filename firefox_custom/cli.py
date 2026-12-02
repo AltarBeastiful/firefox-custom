@@ -15,7 +15,7 @@ from . import profiles as ff_profiles
 from . import system
 from . import wizard
 
-BUILTIN_FEATURES = Path(__file__).resolve().parent.parent / "features"
+BUILTIN_FEATURES = Path(__file__).resolve().parent / "features"
 BEGIN = "// BEGIN firefox-custom (managed block, do not edit)"
 END = "// END firefox-custom"
 CSS_BEGIN = "/* BEGIN firefox-custom (managed block, do not edit) */"
@@ -514,14 +514,14 @@ def status_profile(profile: Path, install_info=None) -> None:
 def docs(args) -> int:
     from . import docs as ff_docs
     features = Path(args.features_dir) if args.features_dir else BUILTIN_FEATURES
-    output = Path(args.output) if args.output else BUILTIN_FEATURES.parent / "docs" / "features"
+    output = Path(args.output) if args.output else Path("docs") / "features"
     try:
         ff_docs.generate(features, output)
         root = BUILTIN_FEATURES.parent
-        guide = Path(args.guide_output) if args.guide_output else (None if args.output else root / "docs" / "switching-from-chrome.md")
+        guide = Path(args.guide_output) if args.guide_output else (None if args.output else Path("docs") / "switching-from-chrome.md")
         if guide:
             ff_docs.generate_guide(
-                Path(args.guide_template) if args.guide_template else root / "docs" / "templates" / "switching-from-chrome.md",
+                Path(args.guide_template) if args.guide_template else root / "templates" / "switching-from-chrome.md",
                 Path(args.extensions) if args.extensions else root / "data" / "extensions.toml", guide)
     except (ManifestError, OSError) as e:
         print(f"error: {e}", file=sys.stderr)
@@ -558,7 +558,7 @@ def main(argv=None) -> int:
     p.add_argument("--guide-output", help="where to write the switching guide (default: docs/switching-from-chrome.md, "
                    "skipped when --output is given alone)")
     p.add_argument("--guide-template", help="guide source with a {{extensions}} placeholder")
-    p.add_argument("--extensions", help="extensions TOML (default: data/extensions.toml)")
+    p.add_argument("--extensions", help="extensions TOML (default: the packaged data/extensions.toml)")
     p.set_defaults(func=docs)
     for name, func, helptext in (("uninstall", uninstall, "remove everything installed from a profile"),
                                  ("status", status, "show installed features of a profile")):

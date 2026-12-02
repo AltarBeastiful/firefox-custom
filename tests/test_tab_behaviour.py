@@ -95,7 +95,7 @@ class AzertyTabKeysTests(TabBehaviourCase):
     def test_is_marked_layout_specific_in_the_manifest(self):
         import tomllib
         from tests.harness import ROOT
-        data = tomllib.loads((ROOT / "features" / self.FEATURE / "manifest.toml").read_text())
+        data = tomllib.loads((ROOT / "firefox_custom" / "features" / self.FEATURE / "manifest.toml").read_text())
         self.assertEqual("azerty", data["layout"])
         self.assertFalse(data["default"])
 

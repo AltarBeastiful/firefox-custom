@@ -90,7 +90,7 @@ class DocsTests(CliTestCase):
         out = self.sandbox.root / "shipped"
         result = self.sandbox.run("docs", "--output", str(out))
         self.assertEqual(0, result.returncode, result.stderr)
-        ids = sorted(p.name for p in (ROOT / "features").iterdir())
+        ids = sorted(p.name for p in (ROOT / "firefox_custom" / "features").iterdir())
         self.assertEqual(sorted([f"{i}.md" for i in ids] + ["index.md"]), sorted(p.name for p in out.iterdir()))
 
     def test_committed_catalogue_is_up_to_date(self):
@@ -146,7 +146,7 @@ class GuideTests(CliTestCase):
         guide = out.read_text(encoding="utf-8")
         self.assertEqual(guide, (ROOT / "docs" / "switching-from-chrome.md").read_text(encoding="utf-8"),
                          "guide is stale: run python3 -m firefox_custom docs")
-        for ext in tomllib.loads((ROOT / "data" / "extensions.toml").read_text(encoding="utf-8"))["extension"]:
+        for ext in tomllib.loads((ROOT / "firefox_custom" / "data" / "extensions.toml").read_text(encoding="utf-8"))["extension"]:
             self.assertIn(ext["name"], guide)
             self.assertIn(ext["firefox_url"], guide)
         for text in ("Ctrl+Shift+T", "Import", "Passwords", "Chrome Mask", "optional",
@@ -171,7 +171,7 @@ class RepoBasicsTests(CliTestCase):
     def test_no_french_accents_in_tracked_files(self):
         files = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True).stdout.split()
         # keys.json holds real AZERTY key names, the tab test checks for them, LICENSE names the author.
-        skip = {"LICENSE", "features/azerty-tab-shortcuts/keys.json", "tests/test_tab_behaviour.py",
+        skip = {"LICENSE", "firefox_custom/features/azerty-tab-shortcuts/keys.json", "tests/test_tab_behaviour.py",
                 "tests/test_docs.py"}
         bad = []
         for name in files:

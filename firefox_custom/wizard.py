@@ -7,7 +7,7 @@ from pathlib import Path
 from .config import ConfigError, feature_search_dirs, resolve_features, resolve_options, user_config_dir
 from .manifest import load_feature, option_value_error
 
-EXTENSIONS = Path(__file__).resolve().parent.parent / "data" / "extensions.toml"
+EXTENSIONS = Path(__file__).resolve().parent / "data" / "extensions.toml"
 
 
 def load_extensions() -> list:

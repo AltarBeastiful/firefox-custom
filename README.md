@@ -9,13 +9,15 @@ feature you can turn on or off.
 
 ## Quick start
 
-Requires Python 3.11 or newer and nothing else.
+With [uv](https://docs.astral.sh/uv/) (it fetches a suitable Python if you have none):
 
 ```sh
-git clone <repository-url> firefox-custom
-cd firefox-custom
-python3 -m firefox_custom install            # interactive wizard
+uvx firefox-custom install                   # interactive wizard
 ```
+
+Or install it once with `uv tool install firefox-custom` or `pipx install firefox-custom`,
+then run `firefox-custom install`. Without uv, Python 3.11 or newer is enough:
+download a release (below) and run `python3 -m firefox_custom install` from the unpacked folder.
 
 Or from a config file that starts from the Chrome-parity preset:
 
@@ -62,7 +64,8 @@ The newest release is always at a fixed URL:
 - <https://github.com/AltarBeastiful/firefox-custom/releases/latest/download/firefox-custom.tar.gz>
 - <https://github.com/AltarBeastiful/firefox-custom/releases/latest/download/firefox-custom.zip>
 
-Unpack it and run `python3 -m firefox_custom install` from the unpacked folder.
+Each release also carries the wheel and source distribution, and
+`uvx --from <wheel URL> firefox-custom install` works before the PyPI upload.
 Each push to `main` that passes the tests publishes a new release (see `.github/workflows/release.yml`).
 
 ## Documentation

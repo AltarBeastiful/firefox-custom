@@ -1,6 +1,6 @@
 # Writing features
 
-A feature is a folder under `features/` (or under `~/.config/firefox-custom/features/`,
+A feature is a folder under `firefox_custom/features/` (or under `~/.config/firefox-custom/features/`,
 or any folder listed in `feature_dirs` of your config). Adding the folder is all it
 takes: the installer, the wizard and the catalogue (`python3 -m firefox_custom docs`)
 all discover it with no other change.
@@ -8,7 +8,7 @@ all discover it with no other change.
 ## Folder layout
 
 ```
-features/my-feature/
+firefox_custom/features/my-feature/
   manifest.toml     required
   prefs.js          optional: user_pref lines, written to user.js
   chrome.css        optional: CSS, written to userChrome.css
@@ -80,9 +80,9 @@ needs are removed on the next install or on uninstall.
 
 ## Presets
 
-A preset in `presets/` lists features and option values under `[features]` and
+A preset in `firefox_custom/presets/` lists features and option values under `[features]` and
 `[options.<id>]`; configs pick one with `extends = "name"`. To add a feature to
-the Chrome-parity set, add `my-feature = true` to `presets/chrome-parity.toml`.
+the Chrome-parity set, add `my-feature = true` to `firefox_custom/presets/chrome-parity.toml`.
 
 ## Documenting
 

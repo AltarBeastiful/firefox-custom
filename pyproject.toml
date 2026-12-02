@@ -1,0 +1,37 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "firefox-custom"
+dynamic = ["version"]
+description = "Make Firefox feel like Chrome: an extensible, reversible customization installer."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = []
+keywords = ["firefox", "chrome", "userchrome", "customization"]
+classifiers = [
+  "Environment :: Console",
+  "Operating System :: POSIX :: Linux",
+  "Operating System :: MacOS",
+  "Programming Language :: Python :: 3",
+  "Topic :: Desktop Environment",
+]
+
+[project.urls]
+Homepage = "https://github.com/AltarBeastiful/firefox-custom"
+Issues = "https://github.com/AltarBeastiful/firefox-custom/issues"
+
+[project.scripts]
+firefox-custom = "firefox_custom.cli:main"
+
+[tool.hatch.version]
+path = "firefox_custom/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["firefox_custom"]
+
+[tool.hatch.build.targets.sdist]
+include = ["firefox_custom", "docs", "tests", "README.md", "LICENSE", "VERSION", "pyproject.toml"]
