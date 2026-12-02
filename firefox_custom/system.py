@@ -79,13 +79,21 @@ class Install:
 
 
 def default_install_candidates(platform: str) -> list:
-    """Where Firefox is normally installed on `platform`."""
+    """Where Firefox is normally installed on `platform`.
+
+    On Linux, FIREFOX_CUSTOM_INSTALL_DIRS (os.pathsep-separated, may be empty) replaces
+    the list; the test harness uses it so detection never reaches the real system.
+    Windows and macOS already have ProgramFiles / FIREFOX_CUSTOM_APPLICATIONS overrides.
+    """
     if platform == "windows":
         roots = (os.environ.get("ProgramFiles", r"C:\Program Files"),
                  os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)"))
         return [Path(root) / "Mozilla Firefox" for root in roots]
     if platform == "macos":
         return [Path(os.environ.get("FIREFOX_CUSTOM_APPLICATIONS", "/Applications")) / "Firefox.app"]
+    override = os.environ.get("FIREFOX_CUSTOM_INSTALL_DIRS")
+    if override is not None:
+        return [Path(c) for c in override.split(os.pathsep) if c]
     return [Path(c) for c in LINUX_CANDIDATES]
 
 

@@ -41,7 +41,26 @@ class Sandbox:
         self.data_dir = tmp / "data"  # user data directory (generated assets)
         self.home = tmp / "home"  # keeps the real ~/.mozilla out of every test
         self.home.mkdir()
-        self.env: dict[str, str] = {"FIREFOX_CUSTOM_DATA_DIR": str(self.data_dir), "HOME": str(self.home)}
+        self.sudo_log = tmp / "forbidden-sudo.log"
+        forbidden_sudo = self.write("forbidden-sudo.sh", f'#!/bin/sh\necho "$@" >> "{self.sudo_log}"\nexit 1\n')
+        forbidden_sudo.chmod(0o755)
+        # Everything that could reach the real system is redirected into the sandbox:
+        # default install detection (never /usr/lib/firefox, /opt, flatpak...), sudo (fails
+        # loudly and leaves a marker), HOME, config/data dirs, process list.
+        self.env: dict[str, str] = {
+            "FIREFOX_CUSTOM_DATA_DIR": str(self.data_dir),
+            "FIREFOX_CUSTOM_CONFIG_DIR": str(tmp / "config"),
+            "FIREFOX_CUSTOM_INSTALL_DIRS": str(tmp / "no-default-firefox"),
+            "FIREFOX_CUSTOM_APPLICATIONS": str(tmp / "Applications"),
+            "FIREFOX_CUSTOM_SUDO": str(forbidden_sudo),
+            "HOME": str(self.home),
+            "XDG_DATA_HOME": str(self.home / ".local" / "share"),
+            "XDG_CONFIG_HOME": str(self.home / ".config"),
+            "APPDATA": str(self.home / "AppData" / "Roaming"),
+            "LOCALAPPDATA": str(self.home / "AppData" / "Local"),
+            "ProgramFiles": str(tmp / "ProgramFiles"),
+            "ProgramFiles(x86)": str(tmp / "ProgramFilesX86"),
+        }
         self.processes = self.write("processes.txt", "")  # fake running-process list
 
     def set_running(self, *names: str) -> None:
@@ -69,6 +88,11 @@ class CliTestCase(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
         self.sandbox = Sandbox(Path(self._tmp.name))
+
+    def tearDown(self):
+        log = self.sandbox.sudo_log
+        if log.exists():
+            self.fail(f"test invoked sudo (forbidden): {log.read_text(encoding='utf-8')}")
 
     def assert_golden(self, actual_path: Path, golden_name: str):
         expected = (GOLDEN / golden_name).read_text(encoding="utf-8")
