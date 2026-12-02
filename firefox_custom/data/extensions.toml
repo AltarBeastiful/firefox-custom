@@ -20,22 +20,6 @@ chrome_equivalent = "Bitwarden (same extension)"
 chrome_url = "https://chromewebstore.google.com/detail/bitwarden-password-manage/nngceckbapebfimnlniiiahkandclblb"
 
 [[extension]]
-id = "dark-reader"
-name = "Dark Reader"
-description = "Dark mode for every website."
-firefox_url = "https://addons.mozilla.org/firefox/addon/darkreader/"
-chrome_equivalent = "Dark Reader (same extension)"
-chrome_url = "https://chromewebstore.google.com/detail/dark-reader/eimadpbcbfnmbkopoojfekhnkhdbieeh"
-
-[[extension]]
-id = "vimium"
-name = "Vimium"
-description = "Keyboard-driven browsing, link hints and tab navigation."
-firefox_url = "https://addons.mozilla.org/firefox/addon/vimium-ff/"
-chrome_equivalent = "Vimium (same extension)"
-chrome_url = "https://chromewebstore.google.com/detail/vimium/dbepggeogbaibhgnhhndojpepiihcmeb"
-
-[[extension]]
 id = "sponsorblock"
 name = "SponsorBlock"
 description = "Skip sponsored segments in YouTube videos."

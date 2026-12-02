@@ -9,31 +9,16 @@ feature changes.
 Visual feature pages carry a Chrome / Firefox default / Firefox customized screenshot
 trio. The slots are placeholders for now and are filled in a later pass.
 
-## Shortcut parity
+## Shortcuts that open a different page
 
-Most shortcuts are identical. On macOS use Cmd instead of Ctrl.
+Most shortcuts are identical. These open a different kind of page in Firefox. On macOS use Cmd instead of Ctrl.
 
 | Action | Chrome | Firefox |
 | --- | --- | --- |
-| New tab | Ctrl+T | Ctrl+T |
-| New window | Ctrl+N | Ctrl+N |
-| New private window | Ctrl+Shift+N | Ctrl+Shift+P |
-| Reopen closed tab | Ctrl+Shift+T | Ctrl+Shift+T |
-| Close tab | Ctrl+W | Ctrl+W |
-| Next / previous tab | Ctrl+Tab / Ctrl+Shift+Tab | Ctrl+Tab / Ctrl+Shift+Tab |
-| Go to tab 1 to 8, last tab | Ctrl+1 to Ctrl+8, Ctrl+9 | Ctrl+1 to Ctrl+9 on Windows and macOS; Alt+1 to Alt+9 on Linux |
-| Focus the address bar | Ctrl+L or F6 | Ctrl+L or F6 |
-| Search from the address bar | Ctrl+K | Ctrl+K |
-| Find in page | Ctrl+F | Ctrl+F |
-| Bookmark this page | Ctrl+D | Ctrl+D |
 | Bookmark manager | Ctrl+Shift+O | Ctrl+Shift+O (Library) |
 | History | Ctrl+H | Ctrl+H (sidebar), Ctrl+Shift+H (Library) |
 | Downloads | Ctrl+J | Ctrl+J (Ctrl+Shift+Y opens the Library) |
-| Developer tools | F12 or Ctrl+Shift+I | F12 or Ctrl+Shift+I |
-| Reload, hard reload | Ctrl+R, Ctrl+Shift+R | Ctrl+R, Ctrl+Shift+R |
-| Clear browsing data | Ctrl+Shift+Delete | Ctrl+Shift+Delete |
 | Task manager | Shift+Esc | Shift+Esc (about:processes) |
-| Toggle bookmarks bar | Ctrl+Shift+B | Ctrl+Shift+B |
 
 The AZERTY tab shortcuts feature makes Ctrl+1 to Ctrl+9 switch tabs without Shift, as in
 Chrome, on AZERTY keyboards. See [its page](features/azerty-tab-shortcuts.md).
@@ -55,26 +40,6 @@ Chrome, on AZERTY keyboards. See [its page](features/azerty-tab-shortcuts.md).
 
 If you use a password manager such as Bitwarden, install its extension and skip this step.
 History and cookies can be imported from the same Import Data from Another Browser dialog.
-
-## Settings equivalents
-
-| Chrome | Firefox |
-| --- | --- |
-| Settings (`chrome://settings`) | Settings (`about:preferences`) |
-| Google account sync | Firefox account sync: Settings, Sync |
-| On startup: continue where you left off | Settings, General, Startup: Open previous windows and tabs |
-| Appearance: show home button, bookmarks bar | Settings, Home; View, Toolbars, Bookmarks Toolbar |
-| Default search engine | Settings, Search, Default Search Engine |
-| Autofill and passwords | Settings, Privacy and Security, Logins and Passwords; Autofill |
-| Privacy: block third-party cookies | Settings, Privacy and Security, Enhanced Tracking Protection |
-| Site settings (permissions) | Settings, Privacy and Security, Permissions; or the padlock in the address bar |
-| Clear browsing data | Settings, Privacy and Security, Cookies and Site Data, Clear Data; or Ctrl+Shift+Delete |
-| Languages and spell check | Settings, General, Language |
-| Downloads location | Settings, General, Files and Applications, Downloads |
-| Extensions (`chrome://extensions`) | Add-ons and themes (`about:addons`, Ctrl+Shift+A) |
-| Flags (`chrome://flags`) | `about:config` |
-| Task manager | `about:processes` |
-| Install site as an app | See [web apps](features/web-apps.md) |
 
 ## Extensions
 

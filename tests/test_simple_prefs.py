@@ -1,7 +1,6 @@
 from tests.harness import CliTestCase
 
 CASES = {
-    "hidden-bookmarks-bar": ['user_pref("browser.toolbars.bookmarks.visibility", "never");'],
     "restore-session": ['user_pref("browser.startup.page", 3);'],
     "web-apps": ['user_pref("browser.taskbarTabs.enabled", true);'],
     "clean-new-tab": [

@@ -67,7 +67,7 @@ Re-running the same config changes nothing, and no profile is ever created.
 
 ## Documentation
 
-- [Switching from Chrome](docs/switching-from-chrome.md): shortcuts, imports, settings equivalents, extensions
+- [Switching from Chrome](docs/switching-from-chrome.md): shortcuts, imports, extensions
 - [Feature catalogue](docs/features/index.md): every feature, its options and tested versions
 - [Writing features](docs/writing-features.md): the manifest format, for your own or contributed features
 

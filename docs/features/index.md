@@ -20,7 +20,6 @@ Every feature is a folder with a manifest; this catalogue is generated from them
 
 ## menus
 
-- [Bookmarks bar hidden](hidden-bookmarks-bar.md): The bookmarks toolbar is never shown, even on the new tab page.
 - [Chrome-like context menus](context-menus.md): Chrome-style page, link and selected-text context menus (ordering, sizes, shortcut hints) and Translate Page in the page menu.
 
 ## new tab
