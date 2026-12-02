@@ -1,0 +1,10 @@
+id = "urlbar-tweaks"
+title = "Address bar and autofill tweaks"
+description = "Adaptive history autofill on, search suggestions no longer shown first, and no trending searches, as in Chrome."
+category = "address bar"
+platforms = ["linux", "windows", "macos"]
+root = false
+default = true
+tested_versions = ["161.0"]
+requires = []
+conflicts = []

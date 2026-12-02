@@ -1,0 +1,10 @@
+id = "address-bar-favicon"
+title = "Address bar favicon"
+description = "While typing, the address bar shows the favicon of the site being autocompleted in place of the search engine icon, with no search engine selector pill."
+category = "address bar"
+platforms = ["linux", "windows", "macos"]
+root = true
+default = true
+tested_versions = ["161.0"]
+requires = []
+conflicts = []

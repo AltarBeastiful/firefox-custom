@@ -1,0 +1,84 @@
+import shutil
+import subprocess
+
+from tests.harness import CliTestCase
+
+
+class AddressBarTests(CliTestCase):
+    def install(self, **features):
+        body = "".join(f"{k} = {str(v).lower()}\n" for k, v in features.items())
+        cfg = self.sandbox.write("config.toml", f"[features]\n{body}")
+        return self.sandbox.run(
+            "install", "--config", str(cfg), "--profile", str(self.sandbox.profile),
+            "--install-dir", str(self.sandbox.install_dir))
+
+    def text(self, path):
+        return path.read_text(encoding="utf-8") if path.exists() else ""
+
+    @property
+    def css(self):
+        return self.text(self.sandbox.profile / "chrome" / "userChrome.css")
+
+    @property
+    def cfg(self):
+        return self.text(self.sandbox.install_dir / "mozilla.cfg")
+
+    @property
+    def user_js(self):
+        return self.text(self.sandbox.profile / "user.js")
+
+    def test_favicon_installs_script_and_css_without_urlbar_prefs(self):
+        result = self.install(**{"address-bar-favicon": True})
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn("page-icon:", self.cfg)
+        self.assertIn("feature: address-bar-favicon", self.cfg)
+        self.assertIn(".searchmode-switcher", self.css)
+        self.assertIn("toolkit.legacyUserProfileCustomizations.stylesheets", self.user_js)
+        self.assertNotIn("browser.urlbar", self.user_js)
+
+    def test_urlbar_tweaks_install_only_prefs(self):
+        result = self.install(**{"urlbar-tweaks": True})
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn('user_pref("browser.urlbar.autoFill.adaptiveHistory.enabled", true);', self.user_js)
+        self.assertIn('user_pref("browser.urlbar.showSearchSuggestionsFirst", false);', self.user_js)
+        self.assertIn('user_pref("browser.urlbar.suggest.trending", false);', self.user_js)
+        self.assertEqual("", self.cfg)
+        self.assertNotIn(".searchmode-switcher", self.css)
+
+    def test_each_toggles_independently(self):
+        self.install(**{"address-bar-favicon": True, "urlbar-tweaks": True})
+        result = self.install(**{"address-bar-favicon": False, "urlbar-tweaks": True})
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual("", self.cfg.strip())
+        self.assertNotIn(".searchmode-switcher", self.css)
+        self.assertIn("browser.urlbar.suggest.trending", self.user_js)
+        result = self.install(**{"address-bar-favicon": True, "urlbar-tweaks": False})
+        self.assertIn("page-icon:", self.cfg)
+        self.assertNotIn("browser.urlbar", self.user_js)
+
+    def test_both_are_in_chrome_parity_preset(self):
+        cfg = self.sandbox.write("config.toml", 'extends = "chrome-parity"\n')
+        result = self.sandbox.run(
+            "install", "--config", str(cfg), "--profile", str(self.sandbox.profile),
+            "--install-dir", str(self.sandbox.install_dir))
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn("page-icon:", self.cfg)
+        self.assertIn("browser.urlbar.suggest.trending", self.user_js)
+
+    def test_tested_version_mismatch_warns_for_both(self):
+        cfg = self.sandbox.write(
+            "config.toml", "[features]\naddress-bar-favicon = true\nurlbar-tweaks = true\n")
+        result = self.sandbox.run(
+            "install", "--config", str(cfg), "--profile", str(self.sandbox.profile),
+            "--install-dir", str(self.sandbox.install_dir), "--firefox-version", "99.0")
+        self.assertIn("feature address-bar-favicon was tested on Firefox 161.0", result.stderr)
+        self.assertIn("feature urlbar-tweaks was tested on Firefox 161.0", result.stderr)
+
+    def test_generated_autoconfig_passes_node_syntax_check(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node not available")
+        self.install(**{"address-bar-favicon": True})
+        js = self.sandbox.write("check/mozilla.js", self.cfg)
+        check = subprocess.run([node, "--check", str(js)], capture_output=True, text=True)
+        self.assertEqual(0, check.returncode, check.stderr)
