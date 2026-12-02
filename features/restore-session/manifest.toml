@@ -1,0 +1,10 @@
+id = "restore-session"
+title = "Restore previous session"
+description = "Firefox reopens the windows and tabs from the previous session on startup, as Chrome does with Continue where you left off."
+category = "startup"
+platforms = ["linux", "windows", "macos"]
+root = false
+default = true
+tested_versions = ["161.0"]
+requires = []
+conflicts = []

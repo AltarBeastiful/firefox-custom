@@ -2,6 +2,10 @@
 # adding a `<feature-id> = true` line below.
 [features]
 alt-no-menu = true
+hidden-bookmarks-bar = true
+restore-session = true
+web-apps = true
+clean-new-tab = true
 pinned-tab-width = true
 
 # Option values: the Chrome-like choice for each option.

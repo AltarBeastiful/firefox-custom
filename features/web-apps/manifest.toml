@@ -1,0 +1,10 @@
+id = "web-apps"
+title = "Web apps enabled"
+description = "Enables web apps (taskbar tabs): sites can be opened in their own app-like window."
+category = "startup"
+platforms = ["linux", "windows", "macos"]
+root = false
+default = true
+tested_versions = ["161.0"]
+requires = []
+conflicts = []

@@ -1,6 +1,17 @@
 // BEGIN firefox-custom (managed block, do not edit)
 // feature: alt-no-menu
 user_pref("ui.key.menuAccessKeyFocuses", false);
+// feature: hidden-bookmarks-bar
+user_pref("browser.toolbars.bookmarks.visibility", "never");
+// feature: restore-session
+user_pref("browser.startup.page", 3);
+// feature: web-apps
+user_pref("browser.taskbarTabs.enabled", true);
+// feature: clean-new-tab
+user_pref("browser.newtabpage.activity-stream.feeds.topsites", false);
+user_pref("browser.newtabpage.activity-stream.feeds.section.topstories", false);
+user_pref("browser.newtabpage.activity-stream.widgets.weather.enabled", false);
+user_pref("browser.newtabpage.activity-stream.widgets.sportsWidget.enabled", false);
 // feature: pinned-tab-width
 // option: width = larger
 user_pref("browser.tabs.tabMinWidth", 50);

@@ -1,0 +1,10 @@
+id = "clean-new-tab"
+title = "Clean new tab page"
+description = "The new tab page shows no top sites, stories, weather or sports widgets."
+category = "new tab"
+platforms = ["linux", "windows", "macos"]
+root = false
+default = true
+tested_versions = ["161.0"]
+requires = []
+conflicts = []
