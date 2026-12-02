@@ -1,0 +1,172 @@
+import os
+import time
+
+from tests.harness import CliTestCase
+
+ON = '[features]\nalt-no-menu = true\n'
+PROFILES_INI = """[Install4F96D1932A9F858E]
+Default=Profiles/abc.default-release
+Locked=1
+
+[Profile1]
+Name=work
+IsRelative=1
+Path=Profiles/work.profile
+
+[Profile0]
+Name=default-release
+IsRelative=1
+Path=Profiles/abc.default-release
+Default=1
+
+[General]
+StartWithLastProfile=1
+Version=2
+"""
+
+
+class ProfileCase(CliTestCase):
+    def setUp(self):
+        super().setUp()
+        self.ff = self.sandbox.root / "ffconfig"
+        self.default = self.ff / "Profiles" / "abc.default-release"
+        self.work = self.ff / "Profiles" / "work.profile"
+        for p in (self.default, self.work):
+            p.mkdir(parents=True)
+        (self.ff / "profiles.ini").write_text(PROFILES_INI, encoding="utf-8")
+
+    def install(self, *extra, config=ON, stdin=None):
+        cfg = self.sandbox.write("config.toml", config)
+        return self.sandbox.run("install", "--config", str(cfg),
+                                "--firefox-dir", str(self.ff), *extra, stdin=stdin)
+
+    def customized(self, profile):
+        return (profile / "user.js").exists()
+
+
+class SelectionTests(ProfileCase):
+    def test_default_resolves_to_install_default_profile(self):
+        r = self.install("--profile", "default")
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertTrue(self.customized(self.default))
+        self.assertFalse(self.customized(self.work))
+
+    def test_no_profile_option_means_default(self):
+        self.assertEqual(0, self.install().returncode)
+        self.assertTrue(self.customized(self.default))
+        self.assertFalse(self.customized(self.work))
+
+    def test_default_falls_back_to_default_flag_without_install_section(self):
+        ini = PROFILES_INI.replace("Default=Profiles/abc.default-release", "Default=Profiles/work.profile")
+        (self.ff / "profiles.ini").write_text(ini, encoding="utf-8")
+        self.install()
+        self.assertTrue(self.customized(self.work))
+        self.assertFalse(self.customized(self.default))
+
+    def test_default_from_profile_flag_only(self):
+        ini = PROFILES_INI.split("[Profile1]")[1]
+        (self.ff / "profiles.ini").write_text("[Profile1]" + ini, encoding="utf-8")
+        self.install()
+        self.assertTrue(self.customized(self.default))
+
+    def test_default_from_installs_ini(self):
+        (self.ff / "profiles.ini").write_text(PROFILES_INI.split("[Install")[0]
+                                              + PROFILES_INI.split("Locked=1\n")[1], encoding="utf-8")
+        self.sandbox.write("ffconfig/installs.ini",
+                           "[4F96D1932A9F858E]\nDefault=Profiles/work.profile\nLocked=1\n")
+        self.install()
+        self.assertTrue(self.customized(self.work))
+
+    def test_profile_by_name(self):
+        self.assertEqual(0, self.install("--profile", "work").returncode)
+        self.assertTrue(self.customized(self.work))
+        self.assertFalse(self.customized(self.default))
+
+    def test_profile_by_path(self):
+        other = self.sandbox.root / "elsewhere"
+        other.mkdir()
+        self.assertEqual(0, self.install("--profile", str(other)).returncode)
+        self.assertTrue(self.customized(other))
+
+    def test_config_profile_key(self):
+        self.install(config='profile = "work"\n' + ON)
+        self.assertTrue(self.customized(self.work))
+        self.assertFalse(self.customized(self.default))
+
+    def test_cli_overrides_config_profile(self):
+        self.install("--profile", "default", config='profile = "work"\n' + ON)
+        self.assertTrue(self.customized(self.default))
+        self.assertFalse(self.customized(self.work))
+
+    def test_all_profiles(self):
+        self.assertEqual(0, self.install("--all-profiles").returncode)
+        self.assertTrue(self.customized(self.default))
+        self.assertTrue(self.customized(self.work))
+
+    def test_unknown_profile_fails_and_creates_nothing(self):
+        r = self.install("--profile", "ghost")
+        self.assertNotEqual(0, r.returncode)
+        self.assertIn("ghost", r.stderr)
+        self.assertEqual(["Profiles"], sorted(p.name for p in self.ff.iterdir() if p.is_dir()))
+        self.assertEqual(["abc.default-release", "work.profile"],
+                         sorted(p.name for p in (self.ff / "Profiles").iterdir()))
+
+    def test_missing_profile_directory_is_not_created(self):
+        self.work.rmdir()
+        r = self.install("--profile", "work")
+        self.assertNotEqual(0, r.returncode)
+        self.assertFalse(self.work.exists())
+
+    def test_no_profiles_listing_fails_without_creating_anything(self):
+        (self.ff / "profiles.ini").unlink()
+        r = self.install()
+        self.assertNotEqual(0, r.returncode)
+        self.assertIn("profiles.ini", r.stderr)
+
+    def test_status_and_uninstall_accept_profile_names(self):
+        self.install("--profile", "work")
+        s = self.sandbox.run("status", "--firefox-dir", str(self.ff), "--profile", "work")
+        self.assertIn("alt-no-menu", s.stdout)
+        self.sandbox.run("uninstall", "--firefox-dir", str(self.ff), "--all-profiles")
+        self.assertFalse(self.customized(self.work))
+
+
+class InteractiveListTests(ProfileCase):
+    def test_list_shows_columns_and_default_first(self):
+        self.install("--profile", "work")
+        old = time.mktime((2024, 3, 5, 12, 0, 0, 0, 0, -1))
+        os.utime(self.default, (old, old))
+        (self.default / "prefs.js").write_text("", encoding="utf-8")
+        os.utime(self.default / "prefs.js", (old, old))
+        r = self.install("--interactive", stdin="\n")
+        self.assertEqual(0, r.returncode, r.stderr)
+        lines = r.stdout.splitlines()
+        rows = [l for l in lines if l.lstrip().startswith(("1", "2", "3"))]
+        self.assertEqual(3, len(rows), r.stdout)
+        self.assertIn("default", rows[0])
+        self.assertIn("default-release", rows[0])
+        default_row = next(l for l in rows[1:] if "default-release" in l)
+        self.assertIn("abc.default-release", default_row)
+        self.assertIn("(default)", default_row)
+        self.assertIn("2024-03-05", default_row)
+        self.assertIn("not customized", default_row)
+        work_row = next(l for l in rows if l.split()[1:2] == ["work"])
+        self.assertIn("customized", work_row)
+        self.assertNotIn("not customized", work_row)
+
+    def test_enter_accepts_preselected_default(self):
+        self.install("--interactive", stdin="\n")
+        self.assertTrue(self.customized(self.default))
+        self.assertFalse(self.customized(self.work))
+
+    def test_choose_by_number(self):
+        r = self.install("--interactive", stdin="3\n")
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertTrue(self.customized(self.work))
+        self.assertFalse(self.customized(self.default))
+
+    def test_invalid_choice_fails_without_changes(self):
+        r = self.install("--interactive", stdin="9\n")
+        self.assertNotEqual(0, r.returncode)
+        self.assertFalse(self.customized(self.default))
+        self.assertFalse(self.customized(self.work))

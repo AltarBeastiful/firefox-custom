@@ -23,10 +23,11 @@ class Sandbox:
         path.write_text(text, encoding="utf-8")
         return path
 
-    def run(self, *args: str) -> subprocess.CompletedProcess:
+    def run(self, *args: str, stdin: str | None = None) -> subprocess.CompletedProcess:
         return subprocess.run(
             [sys.executable, "-m", "firefox_custom", *args],
             cwd=ROOT, capture_output=True, text=True,
+            input=stdin if stdin is not None else "",
         )
 
 
