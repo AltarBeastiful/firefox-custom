@@ -1,0 +1,57 @@
+name: Release
+
+# Every push to main that passes the tests publishes a release whose assets
+# have fixed names, so these URLs always point at the newest version:
+#   https://github.com/<owner>/firefox-custom/releases/latest/download/firefox-custom.tar.gz
+#   https://github.com/<owner>/firefox-custom/releases/latest/download/firefox-custom.zip
+# The tag is v<VERSION>.<run number>; bump the VERSION file for a new major.minor.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: python -m unittest
+
+  release:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compute version
+        id: version
+        run: |
+          echo "tag=v$(tr -d '[:space:]' < VERSION).${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+      - name: Build archives
+        run: |
+          mkdir dist
+          git archive --format=tar.gz --prefix=firefox-custom/ -o dist/firefox-custom.tar.gz HEAD
+          git archive --format=zip    --prefix=firefox-custom/ -o dist/firefox-custom.zip    HEAD
+          (cd dist && sha256sum firefox-custom.tar.gz firefox-custom.zip > SHA256SUMS)
+      - name: Tag and publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ steps.version.outputs.tag }}" dist/* \
+            --target "$GITHUB_SHA" \
+            --title "firefox-custom ${{ steps.version.outputs.tag }}" \
+            --generate-notes \
+            --latest

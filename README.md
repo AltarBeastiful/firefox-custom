@@ -55,6 +55,16 @@ belong to every profile, so uninstalling one profile keeps them while another
 profile in `profiles.ini` still has features installed, and says so; the last
 profile removes them (a foreign file the installer replaced there is restored).
 
+## Download
+
+The newest release is always at a fixed URL:
+
+- <https://github.com/AltarBeastiful/firefox-custom/releases/latest/download/firefox-custom.tar.gz>
+- <https://github.com/AltarBeastiful/firefox-custom/releases/latest/download/firefox-custom.zip>
+
+Unpack it and run `python3 -m firefox_custom install` from the unpacked folder.
+Each push to `main` that passes the tests publishes a new release (see `.github/workflows/release.yml`).
+
 ## Documentation
 
 - [Switching from Chrome](docs/switching-from-chrome.md): the guide for new Firefox users
