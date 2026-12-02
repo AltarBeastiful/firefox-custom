@@ -1,0 +1,133 @@
+import re
+import subprocess
+from pathlib import Path
+
+from tests.harness import ROOT, CliTestCase, GOLDEN
+
+VISUAL = '''id = "demo-visual"
+title = "Demo visual"
+description = "A visual demo."
+category = "tabs"
+platforms = ["linux", "macos"]
+root = true
+default = true
+tested_versions = ["160.0", "161.0"]
+requires = []
+conflicts = []
+layout = "azerty"
+assets = ["srgb-gamma22-firefox.icc"]
+
+[options.width]
+type = "enum"
+choices = ["default", "large"]
+default = "large"
+
+[options.size]
+type = "number"
+default = 3
+'''
+
+PREFS = '''id = "demo-prefs"
+title = "Demo prefs"
+description = "A pref-only demo."
+category = "startup"
+platforms = ["linux", "windows", "macos"]
+root = false
+default = false
+tested_versions = ["161.0"]
+requires = []
+conflicts = []
+'''
+
+
+class DocsTests(CliTestCase):
+    def build(self, features=None):
+        features = features or self.sandbox.root / "features"
+        out = self.sandbox.root / "out"
+        result = self.sandbox.run("docs", "--features-dir", str(features), "--output", str(out))
+        self.assertEqual(0, result.returncode, result.stderr)
+        return out
+
+    def make_demo(self):
+        self.sandbox.write("features/demo-visual/manifest.toml", VISUAL)
+        self.sandbox.write("features/demo-visual/chrome.css", "a {}")
+        self.sandbox.write("features/demo-prefs/manifest.toml", PREFS)
+        self.sandbox.write("features/demo-prefs/prefs.js", "")
+
+    def test_pages_and_index_match_golden_files(self):
+        self.make_demo()
+        out = self.build()
+        self.assertEqual(["demo-prefs.md", "demo-visual.md", "index.md"],
+                         sorted(p.name for p in out.iterdir()))
+        for name in ("index.md", "demo-visual.md", "demo-prefs.md"):
+            self.assert_golden(out / name, f"docs/{name}")
+
+    def test_generation_is_deterministic(self):
+        self.make_demo()
+        first = {p.name: p.read_text() for p in self.build().iterdir()}
+        second = {p.name: p.read_text() for p in self.build().iterdir()}
+        self.assertEqual(first, second)
+
+    def test_adding_a_feature_folder_adds_it_to_the_catalogue(self):
+        self.make_demo()
+        self.build()
+        self.sandbox.write("features/extra/manifest.toml", PREFS.replace("demo-prefs", "extra"))
+        out = self.build()
+        self.assertTrue((out / "extra.md").exists())
+        self.assertIn("(extra.md)", (out / "index.md").read_text())
+
+    def test_removed_feature_page_disappears(self):
+        self.make_demo()
+        self.build()
+        (self.sandbox.root / "features/demo-prefs/manifest.toml").unlink()
+        (self.sandbox.root / "features/demo-prefs/prefs.js").unlink()
+        (self.sandbox.root / "features/demo-prefs").rmdir()
+        out = self.build()
+        self.assertFalse((out / "demo-prefs.md").exists())
+
+    def test_shipped_catalogue_covers_every_feature(self):
+        out = self.sandbox.root / "shipped"
+        result = self.sandbox.run("docs", "--output", str(out))
+        self.assertEqual(0, result.returncode, result.stderr)
+        ids = sorted(p.name for p in (ROOT / "features").iterdir())
+        self.assertEqual(sorted([f"{i}.md" for i in ids] + ["index.md"]), sorted(p.name for p in out.iterdir()))
+
+    def test_committed_catalogue_is_up_to_date(self):
+        out = self.sandbox.root / "shipped"
+        self.assertEqual(0, self.sandbox.run("docs", "--output", str(out)).returncode)
+        committed = ROOT / "docs" / "features"
+        for page in out.iterdir():
+            self.assertEqual(page.read_text(), (committed / page.name).read_text(),
+                             f"{page.name} is stale: run python3 -m firefox_custom docs")
+
+
+class RepoBasicsTests(CliTestCase):
+    def test_readme_and_license_exist(self):
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIn("Chrome", readme)
+        self.assertIn("docs/switching-from-chrome.md", readme)
+        licence = (ROOT / "LICENSE").read_text(encoding="utf-8")
+        self.assertIn("MIT License", licence)
+        self.assertIn("Copyright (c) 2026 Rémi Benoit", licence)
+
+    def test_manifest_format_is_documented(self):
+        text = (ROOT / "docs" / "writing-features.md").read_text(encoding="utf-8")
+        for word in ("assets", "{{asset:name}}", "layout", "options", "tested_versions"):
+            self.assertIn(word, text)
+
+    def test_no_french_accents_in_tracked_files(self):
+        files = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True).stdout.split()
+        # keys.json holds real AZERTY key names, the tab test checks for them, LICENSE names the author.
+        skip = {"LICENSE", "features/azerty-tab-shortcuts/keys.json", "tests/test_tab_behaviour.py",
+                "tests/test_docs.py"}
+        bad = []
+        for name in files:
+            if name in skip or name.startswith("docs/agents/") or not (ROOT / name).is_file():
+                continue
+            try:
+                text = (ROOT / name).read_text(encoding="utf-8")
+            except UnicodeDecodeError:
+                continue
+            if re.search("[àâçéèêëîïôùûœÀÉÈÇ]", text):
+                bad.append(name)
+        self.assertEqual([], bad)

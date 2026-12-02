@@ -444,6 +444,19 @@ def status_profile(profile: Path, install_info=None) -> None:
             print(f"autoconfig: not installed ({install_info.kind})")
 
 
+def docs(args) -> int:
+    from . import docs as ff_docs
+    features = Path(args.features_dir) if args.features_dir else BUILTIN_FEATURES
+    output = Path(args.output) if args.output else BUILTIN_FEATURES.parent / "docs" / "features"
+    try:
+        ff_docs.generate(features, output)
+    except (ManifestError, OSError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    print(f"feature catalogue written to {output}")
+    return 0
+
+
 def add_profile_options(p) -> None:
     p.add_argument("--profile", help="'default', a profile name, or a profile folder path")
     p.add_argument("--all-profiles", action="store_true", help="act on every profile")
@@ -464,6 +477,10 @@ def main(argv=None) -> int:
     p.add_argument("--firefox-version", help="Firefox version (default: read from the install directory)")
     p.add_argument("--features-dir", help="feature folders (default: shipped features)")
     p.set_defaults(func=install)
+    p = sub.add_parser("docs", help="write the feature catalogue (Markdown) from manifests")
+    p.add_argument("--features-dir", help="feature folders (default: shipped features)")
+    p.add_argument("--output", help="output folder (default: docs/features)")
+    p.set_defaults(func=docs)
     for name, func, helptext in (("uninstall", uninstall, "remove everything installed from a profile"),
                                  ("status", status, "show installed features of a profile")):
         q = sub.add_parser(name, help=helptext)
