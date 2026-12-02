@@ -2,24 +2,33 @@
 
 Make Firefox feel like Chrome, so switching is painless.
 
-firefox-custom applies a set of small, reversible tweaks (preferences, CSS, an
-optional autoconfig script) to your Firefox profile: Chrome-like tabs, menus,
-address bar, keyboard shortcuts and more. Every tweak is a self-contained
-feature you can turn on or off.
+Chrome-style tabs, context menus, address bar and shortcuts, applied to your
+Firefox profile as small, reversible features you can turn on or off one by one.
+No hand-editing of `userChrome.css` or `user.js`.
 
-## Quick start
+| Firefox default | With firefox-custom |
+| --- | --- |
+| ![Tabs, Firefox default](https://raw.githubusercontent.com/AltarBeastiful/firefox-custom/main/docs/images/tabs-default.png) | ![Tabs, customized](https://raw.githubusercontent.com/AltarBeastiful/firefox-custom/main/docs/images/tabs-custom.png) |
+| ![Context menu, Firefox default](https://raw.githubusercontent.com/AltarBeastiful/firefox-custom/main/docs/images/context-menu-default.png) | ![Context menu, customized](https://raw.githubusercontent.com/AltarBeastiful/firefox-custom/main/docs/images/context-menu-custom.png) |
 
-With [uv](https://docs.astral.sh/uv/) (it fetches a suitable Python if you have none):
+## Install
 
 ```sh
-uvx firefox-custom install                   # interactive wizard
+uvx firefox-custom install        # interactive wizard, nothing to install first
 ```
 
-Or install it once with `uv tool install firefox-custom` or `pipx install firefox-custom`,
-then run `firefox-custom install`. Without uv, Python 3.11 or newer is enough:
-download a release (below) and run `python3 -m firefox_custom install` from the unpacked folder.
+[uv](https://docs.astral.sh/uv/) fetches a suitable Python if you have none. Prefer a
+permanent command? `uv tool install firefox-custom` or `pipx install firefox-custom`,
+then run `firefox-custom install`. Without either, Python 3.11+ is enough: download
+the [latest release](https://github.com/AltarBeastiful/firefox-custom/releases/latest)
+and run `python3 -m firefox_custom install` from the unpacked folder.
 
-Or from a config file that starts from the Chrome-parity preset:
+Close Firefox first. The wizard lets you pick features, options (such as pinned tab
+width) and the profile, then writes your choices to a config file.
+
+## Usage
+
+Re-run a saved config, or start from the Chrome-parity preset and change a few things:
 
 ```toml
 # config.toml
@@ -27,64 +36,50 @@ extends = "chrome-parity"
 
 [features]
 gamma22-colors = false
+
+[options.pinned-tab-width]
+width = "larger"        # default | large | larger (Chrome-like)
 ```
 
 ```sh
-python3 -m firefox_custom install --config config.toml
-python3 -m firefox_custom status
-python3 -m firefox_custom uninstall          # removes everything installed
+firefox-custom install --config config.toml
+firefox-custom status                 # what is installed in the profile
+firefox-custom uninstall              # removes everything and restores your files
 ```
 
-Add `--no-autoconfig` to stay on the profile layer (no root needed). Close
-Firefox before installing.
+Useful flags: `--profile <name|path>`, `--all-profiles`, `--no-autoconfig`.
+Re-running the same config changes nothing, and no profile is ever created.
 
-**Root.** Only features marked `root = true` (the autoconfig layer) write into
-Firefox's install directory, and only then is `sudo` used, and only when that
-directory is not writable. Everything else lives in your profile and needs no
-root. Snap Firefox does not support the autoconfig layer.
+## What it touches
 
-**Tested versions.** Each feature lists the Firefox versions it was verified on
-in `tested_versions`: `"161"` or `"161.0"` (any 161.x) or an inclusive range of
-major versions such as `"160-165"`. Installing on another version prints a
-warning and still installs. If the version cannot be determined (no
-`application.ini`), a note says so; pass `--firefox-version` to set it.
-
-**Uninstall.** `uninstall` removes the managed blocks and restores files the
-installer replaced or deleted from `firefox-custom-backups` (an empty `user.js`
-comes back empty; a file you changed after installing is left as you changed
-it). The shared autoconfig files and generated assets (such as the ICC profile)
-belong to every profile, so uninstalling one profile keeps them while another
-profile in `profiles.ini` still has features installed, and says so; the last
-profile removes them (a foreign file the installer replaced there is restored).
-
-## Download
-
-The newest release is always at a fixed URL:
-
-- <https://github.com/AltarBeastiful/firefox-custom/releases/latest/download/firefox-custom.tar.gz>
-- <https://github.com/AltarBeastiful/firefox-custom/releases/latest/download/firefox-custom.zip>
-
-Each release also carries the wheel and source distribution, and
-`uvx --from <wheel URL> firefox-custom install` works before the PyPI upload.
-Each push to `main` that passes the tests publishes a new release (see `.github/workflows/release.yml`).
+- **Your profile only, by default.** Preferences go in a marked block of `user.js`
+  (your own prefs are never edited), styles in `userChrome.css`, shortcuts in
+  `customKeys.json`. Every changed file is backed up first.
+- **Root, only when you allow it.** Features marked `root = true` add an autoconfig
+  script to Firefox's install folder; `sudo` is used for that step alone, and only if the
+  folder is not writable. Pass `--no-autoconfig` to skip it. Snap Firefox does not
+  support autoconfig.
+- **Uninstall** restores replaced files exactly. Shared files (autoconfig, the ICC
+  profile) stay while another profile still uses them.
+- **Firefox versions.** Each feature lists the versions it was tested on
+  (`"161"`, `"161.0"` or a range like `"160-165"`). Other versions get a warning, and
+  the install goes ahead.
 
 ## Documentation
 
-- [Switching from Chrome](docs/switching-from-chrome.md): the guide for new Firefox users
+- [Switching from Chrome](docs/switching-from-chrome.md): shortcuts, imports, settings equivalents, extensions
 - [Feature catalogue](docs/features/index.md): every feature, its options and tested versions
-- [Writing features](docs/writing-features.md): the manifest format and folder layout
+- [Writing features](docs/writing-features.md): the manifest format, for your own or contributed features
 
-Regenerate the catalogue after adding or changing a feature:
-
-```sh
-python3 -m firefox_custom docs
-```
-
-## Tests
+## Development
 
 ```sh
-python3 -m unittest
+python3 -m unittest                   # tests drive the CLI against a sandbox profile
+python3 -m firefox_custom docs        # regenerate the feature catalogue
 ```
+
+Every push to `main` that passes the tests publishes a GitHub release
+(`.github/workflows/release.yml`). PyPI uploads are started by hand.
 
 ## License
 
