@@ -1,0 +1,10 @@
+id = "hide-autoplay-icon"
+title = "Hide the blocked-autoplay icon"
+description = "No play-circle icon on tabs whose autoplay media was blocked, as in Chrome; real sound and mute indicators stay."
+category = "tabs"
+platforms = ["linux", "windows", "macos"]
+root = false
+default = true
+tested_versions = ["161.0"]
+requires = []
+conflicts = []

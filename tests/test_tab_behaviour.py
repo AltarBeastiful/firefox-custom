@@ -50,6 +50,21 @@ class SoundIndicatorTests(TabBehaviourCase):
         self.assertFalse([c for c in self.css if c in "éèàçêù"])
 
 
+class HideAutoplayIconTests(TabBehaviourCase):
+    def test_enabling_installs_css_hiding_only_the_blocked_state_and_disabling_removes_it(self):
+        self.assertEqual(0, self.feature_on("hide-autoplay-icon").returncode)
+        self.assertIn("/* feature: hide-autoplay-icon */", self.css)
+        self.assertIn("[activemedia-blocked]:not([soundplaying], [muted])", self.css)
+        self.assertEqual(0, self.feature_on("hide-autoplay-icon", False).returncode)
+        self.assertNotIn("activemedia-blocked", self.css)
+
+    def test_works_alongside_sound_indicator_and_tab_width(self):
+        r = self.install("[features]\nhide-autoplay-icon = true\ntab-sound-indicator = true\npinned-tab-width = true\n")
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertEqual(1, self.css.count("/* feature: hide-autoplay-icon */"))
+        self.assertEqual(1, self.css.count("/* feature: tab-sound-indicator */"))
+
+
 class PinnedCloseTests(TabBehaviourCase):
     def test_enabling_installs_script_and_disabling_removes_payload(self):
         self.assertEqual(0, self.feature_on("pinned-tab-close").returncode)

@@ -11,6 +11,7 @@ context-menus = true
 address-bar-favicon = true
 urlbar-tweaks = true
 tab-sound-indicator = true
+hide-autoplay-icon = true
 pinned-tab-close = true
 gamma22-colors = true
 

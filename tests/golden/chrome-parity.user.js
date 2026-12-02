@@ -22,6 +22,7 @@ user_pref("browser.urlbar.autoFill.adaptiveHistory.enabled", true);
 user_pref("browser.urlbar.showSearchSuggestionsFirst", false);
 user_pref("browser.urlbar.suggest.trending", false);
 // feature: tab-sound-indicator
+// feature: hide-autoplay-icon
 // feature: pinned-tab-close
 // feature: gamma22-colors
 user_pref("gfx.color_management.mode", 1);

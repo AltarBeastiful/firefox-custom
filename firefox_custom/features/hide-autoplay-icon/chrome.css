@@ -1,0 +1,34 @@
+/* Tabs whose autoplay media is blocked (and that are not really playing or
+   muted) look like normal tabs. The selectors repeat the ID and extra classes so
+   they also win over the tab-sound-indicator and pinned-tab-width rules. */
+
+/* No extra room reserved for the icon, usual gap after the favicon */
+:root:root #tabbrowser-tabs .tabbrowser-tab[activemedia-blocked]:not([soundplaying], [muted]) {
+  --tab-min-width-extra-icons: 0px !important;
+  --tab-icon-margin-inline-end: 5.5px !important;
+}
+
+/* Any width: the icon (button in tabs, overlay on pinned tabs) is gone */
+:root:root #tabbrowser-tabs[orient] .tabbrowser-tab .tab-content .tab-audio-button[activemedia-blocked]:not([soundplaying], [muted]),
+:root:root #tabbrowser-tabs[orient] .tabbrowser-tab .tab-content .tab-icon-overlay[activemedia-blocked]:not([soundplaying], [muted], [crashed]) {
+  display: none !important;
+}
+
+/* Pinned and very narrow tabs: the favicon stays, undoing the rules that swap it for the icon */
+:root:root #tabbrowser-tabs[orient] .tabbrowser-tab .tab-content > .tab-icon-stack[activemedia-blocked]:not([soundplaying], [muted], [sharing], [crashed]) {
+  display: revert !important;
+}
+
+/* Room for favicon and title but not for the close button: keep the close button */
+@container tab-content (37px <= width < 56px) {
+  :root:root #tabbrowser-tabs[orient] .tabbrowser-tab .tab-content:has(> .tab-audio-button[activemedia-blocked]:not([soundplaying], [muted])) > .tab-close-button {
+    display: revert !important;
+  }
+}
+
+/* Room for a single icon: keep the title instead of hiding it for the icon */
+@container tab-content (32px <= width < 36px) {
+  :root:root #tabbrowser-tabs[orient] .tabbrowser-tab .tab-content:has(> .tab-icon-stack[activemedia-blocked]:not([soundplaying], [muted], [sharing], [crashed])) > .tab-label-container {
+    display: revert !important;
+  }
+}
