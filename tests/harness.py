@@ -1,4 +1,5 @@
 """Test harness: runs the installer CLI against a sandbox (temp profile + fake Firefox dir)."""
+import os
 import subprocess
 import sys
 import tempfile
@@ -16,6 +17,11 @@ class Sandbox:
         self.install_dir = tmp / "firefox"
         self.profile.mkdir()
         self.install_dir.mkdir()
+        self.env: dict[str, str] = {}
+        self.processes = self.write("processes.txt", "")  # fake running-process list
+
+    def set_running(self, *names: str) -> None:
+        self.processes.write_text("\n".join(names) + "\n", encoding="utf-8")
 
     def write(self, name: str, text: str) -> Path:
         path = self.root / name
@@ -24,9 +30,12 @@ class Sandbox:
         return path
 
     def run(self, *args: str, stdin: str | None = None) -> subprocess.CompletedProcess:
+        env = dict(os.environ, FIREFOX_CUSTOM_PROCESS_LIST=str(self.processes),
+                   FIREFOX_CUSTOM_PLATFORM="linux")
+        env.update(self.env)
         return subprocess.run(
             [sys.executable, "-m", "firefox_custom", *args],
-            cwd=ROOT, capture_output=True, text=True,
+            cwd=ROOT, env=env, capture_output=True, text=True,
             input=stdin if stdin is not None else "",
         )
 

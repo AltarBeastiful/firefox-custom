@@ -1,29 +1,36 @@
 """Installer command line."""
 import argparse
+import json
 import re
 import sys
 from datetime import datetime
 import tomllib
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from .manifest import ManifestError, load_feature
 from . import profiles as ff_profiles
+from . import system
 
 BUILTIN_FEATURES = Path(__file__).resolve().parent.parent / "features"
 BEGIN = "// BEGIN firefox-custom (managed block, do not edit)"
 END = "// END firefox-custom"
+CSS_BEGIN = "/* BEGIN firefox-custom (managed block, do not edit) */"
+CSS_END = "/* END firefox-custom */"
+STYLESHEETS_PREF = 'user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);'
+STATE_FILE = "firefox-custom-state.json"
 
 
 FEATURE_RE = re.compile(r"^// feature: (\S+)$", re.M)
 
 
-def split_block(text: str):
+def split_block(text: str, begin: str = BEGIN, end_marker: str = END):
     """Return (before, block or None, after) around the managed block."""
-    start = text.find(BEGIN)
-    end = text.find(END, start) if start != -1 else -1
+    start = text.find(begin)
+    end = text.find(end_marker, start) if start != -1 else -1
     if start == -1 or end == -1:
         return text, None, ""
-    end += len(END)
+    end += len(end_marker)
     if text[end:end + 1] == "\n":
         end += 1
     return text[:start], text[start:end], text[end:]
@@ -41,9 +48,8 @@ def backup(profile: Path, path: Path) -> None:
     (folder / path.name).write_bytes(path.read_bytes())
 
 
-def write_user_js(profile: Path, new_text: str | None) -> None:
-    """Write (or delete, if None) user.js, backing up first; no-op when unchanged."""
-    path = profile / "user.js"
+def write_managed(profile: Path, path: Path, new_text: str | None) -> None:
+    """Write (or delete, if None) a profile file, backing up first; no-op when unchanged."""
     old = path.read_text(encoding="utf-8") if path.exists() else None
     if new_text == old:
         return
@@ -52,12 +58,58 @@ def write_user_js(profile: Path, new_text: str | None) -> None:
     if new_text is None:
         path.unlink()
     else:
+        path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(new_text, encoding="utf-8")
 
 
-def read_user_js(profile: Path):
-    path = profile / "user.js"
+def write_user_js(profile: Path, new_text: str | None) -> None:
+    write_managed(profile, profile / "user.js", new_text)
+
+
+def read_text(path: Path):
     return path.read_text(encoding="utf-8") if path.exists() else None
+
+
+def read_user_js(profile: Path):
+    return read_text(profile / "user.js")
+
+
+def merge_block(old: str | None, lines: list[str], begin: str, end: str) -> str | None:
+    """Put `lines` in the managed block of `old` (None result = nothing left)."""
+    before, old_block, after = split_block(old or "", begin, end)
+    rest = before + after
+    if not lines:
+        return rest if rest.strip() else None
+    block = "\n".join([begin, *lines, end]) + "\n"
+    if old_block is not None:
+        return before + block + after
+    return rest + ("\n" if rest and not rest.endswith("\n") else "") + block
+
+
+def apply_keys(profile: Path, new_keys: dict) -> None:
+    """Merge custom shortcuts into customKeys.json, remembering what to undo."""
+    path, state_path = profile / "customKeys.json", profile / STATE_FILE
+    text = read_text(path)
+    state = json.loads(read_text(state_path) or "{}")
+    if not new_keys and not state:
+        return
+    data = json.loads(text) if text else {}
+    created = state.get("created", text is None)
+    for key, (had, prev) in state.get("added", {}).items():
+        if had:
+            data[key] = prev
+        else:
+            data.pop(key, None)
+    added = {}
+    for key, value in new_keys.items():
+        added[key] = [key in data, data.get(key)]
+        data[key] = value
+    new_text = json.dumps(data, indent=2) + "\n" if (data or not created) else None
+    write_managed(profile, path, new_text)
+    if added:
+        state_path.write_text(json.dumps({"created": created, "added": added}), encoding="utf-8")
+    elif state_path.exists():
+        state_path.unlink()
 
 
 def firefox_dir(args) -> Path:
@@ -86,6 +138,15 @@ def report_profile(profile, total: int) -> None:
         print(f"== profile {profile.name} ({profile.path}) ==")
 
 
+@dataclass
+class Plan:
+    """What an install writes into each profile."""
+    pref_lines: list = field(default_factory=list)
+    css: list = field(default_factory=list)
+    keys: dict = field(default_factory=dict)
+    scripts: list = field(default_factory=list)   # (feature id, autoconfig JS)
+
+
 def install(args) -> int:
     try:
         config = tomllib.loads(Path(args.config).read_text(encoding="utf-8"))
@@ -94,21 +155,40 @@ def install(args) -> int:
         return 2
     enabled = [fid for fid, on in config.get("features", {}).items() if on]
     features_dir = Path(args.features_dir) if args.features_dir else BUILTIN_FEATURES
-    pref_lines = []
-    installed = []
+    plan = Plan()
+    platform = system.current_platform()
+    install_info = system.detect_install(Path(args.install_dir) if args.install_dir else None, platform)
+    version = args.firefox_version or (install_info.version() if install_info else None)
     try:
         for fid in enabled:
             folder = features_dir / fid
             if not folder.is_dir():
                 raise ManifestError(f"unknown feature '{fid}' (no folder {folder})")
-            feature = load_feature(folder)
+            manifest = load_feature(folder).manifest
+            if platform not in manifest["platforms"]:
+                print(f"skipped feature {fid} (not supported on {platform}; "
+                      f"supports {', '.join(manifest['platforms'])})")
+                continue
+            warn_version(fid, manifest["tested_versions"], version)
+            plan.pref_lines.append(f"// feature: {fid}")
             prefs = folder / "prefs.js"
             if prefs.exists():
-                installed.append(fid)
-                pref_lines += [f"// feature: {fid}"]
-                pref_lines += prefs.read_text(encoding="utf-8").splitlines()
-    except ManifestError as e:
+                plan.pref_lines += prefs.read_text(encoding="utf-8").splitlines()
+            css = folder / "chrome.css"
+            if css.exists():
+                plan.css += [f"/* feature: {fid} */", *css.read_text(encoding="utf-8").splitlines()]
+            auto = folder / "autoconfig.js"
+            if auto.exists():
+                plan.scripts.append((fid, auto.read_text(encoding="utf-8")))
+            keys = folder / "keys.json"
+            if keys.exists():
+                plan.keys.update(json.loads(keys.read_text(encoding="utf-8")))
+    except (ManifestError, json.JSONDecodeError) as e:
         print(f"error: {e}", file=sys.stderr)
+        return 1
+    if plan.css:
+        plan.pref_lines.append(STYLESHEETS_PREF)
+    if not refuse_if_running(args):
         return 1
     try:
         targets = pick_profiles(args, config.get("profile"))
@@ -117,23 +197,72 @@ def install(args) -> int:
         return 1
     for target in targets:
         report_profile(target, len(targets))
-        apply_install(target.path, pref_lines)
+        apply_install(target.path, plan)
+    if targets and config.get("autoconfig", True) and not args.no_autoconfig:
+        try:
+            apply_autoconfig(install_info, plan.scripts, targets[0].path)
+        except system.SystemError_ as e:
+            print(f"error: {e}", file=sys.stderr)
+            return 1
     return 0
 
 
-def apply_install(profile: Path, pref_lines) -> None:
-    old = read_user_js(profile)
-    before, old_block, after = split_block(old or "")
-    rest = before + after
-    if pref_lines:
-        block = "\n".join([BEGIN, *pref_lines, END]) + "\n"
-        if old_block is not None:
-            new = before + block + after
+def warn_version(fid, tested, version) -> None:
+    if not version:
+        return
+    major = version.split(".")[0]
+    if major not in {t.split(".")[0] for t in tested}:
+        print(f"warning: feature {fid} was tested on Firefox {', '.join(tested)}, "
+              f"found {version}; it may not work", file=sys.stderr)
+
+
+def refuse_if_running(args) -> bool:
+    if not system.running_firefox():
+        return True
+    if args.allow_running:
+        print("warning: Firefox is running; it may overwrite changes (continuing)", file=sys.stderr)
+        return True
+    print("error: Firefox is running; close it first (or pass --allow-running)", file=sys.stderr)
+    return False
+
+
+def apply_autoconfig(install_info, scripts, backup_profile: Path) -> None:
+    """Write or remove mozilla.cfg and the loader once per install (root only if needed)."""
+    if install_info is None:
+        if scripts:
+            print("warning: no Firefox install directory found; autoconfig features skipped "
+                  "(pass --install-dir)", file=sys.stderr)
+        return
+    if not install_info.supports_autoconfig:
+        if scripts:
+            print("warning: snap Firefox does not support autoconfig; "
+                  "skipping autoconfig features (profile layer still applied)", file=sys.stderr)
+        return
+    targets = {install_info.cfg: system.render_cfg(scripts) if scripts else None,
+               install_info.loader: system.LOADER if scripts else None}
+    for path, text in targets.items():
+        if path.exists() and not system.is_ours(path):
+            if scripts:
+                print(f"warning: {path} exists and is not ours; autoconfig features skipped",
+                      file=sys.stderr)
+            return
+    for path, text in targets.items():
+        old = read_text(path)
+        if old == text or (old is None and text is None):
+            continue
+        if old is not None:
+            backup(backup_profile, path)
+        if text is None:
+            system.remove_file(path)
         else:
-            new = rest + ("\n" if rest and not rest.endswith("\n") else "") + block
-    else:
-        new = rest if rest.strip() else None
-    write_user_js(profile, new)
+            system.write_file(path, text)
+
+
+def apply_install(profile: Path, plan: Plan) -> None:
+    write_user_js(profile, merge_block(read_user_js(profile), plan.pref_lines, BEGIN, END))
+    css_path = profile / "chrome" / "userChrome.css"
+    write_managed(profile, css_path, merge_block(read_text(css_path), plan.css, CSS_BEGIN, CSS_END))
+    apply_keys(profile, plan.keys)
 
 
 def for_each_profile(args, action) -> int:
@@ -149,25 +278,41 @@ def for_each_profile(args, action) -> int:
 
 
 def uninstall(args) -> int:
-    return for_each_profile(args, uninstall_profile)
+    if not refuse_if_running(args):
+        return 1
+    try:
+        targets = pick_profiles(args)
+    except ff_profiles.ProfileError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    for target in targets:
+        report_profile(target, len(targets))
+        uninstall_profile(target.path)
+    install_info = system.detect_install(Path(args.install_dir) if args.install_dir else None,
+                                         system.current_platform())
+    if targets and install_info and install_info.supports_autoconfig:
+        try:
+            apply_autoconfig(install_info, [], targets[0].path)
+        except system.SystemError_ as e:
+            print(f"error: {e}", file=sys.stderr)
+            return 1
+    return 0
 
 
 def uninstall_profile(profile: Path) -> None:
-    old = read_user_js(profile)
-    if old is None:
-        return
-    before, block, after = split_block(old)
-    if block is None:
-        return
-    rest = before + after
-    write_user_js(profile, rest if rest.strip() else None)
+    apply_install(profile, Plan())
+    state = profile / STATE_FILE
+    if state.exists() and not json.loads(state.read_text(encoding="utf-8")).get("added"):
+        state.unlink()
 
 
 def status(args) -> int:
-    return for_each_profile(args, status_profile)
+    install_info = system.detect_install(Path(args.install_dir) if args.install_dir else None,
+                                         system.current_platform())
+    return for_each_profile(args, lambda path: status_profile(path, install_info))
 
 
-def status_profile(profile: Path) -> None:
+def status_profile(profile: Path, install_info=None) -> None:
     old = read_user_js(profile)
     _, block, _ = split_block(old or "")
     features = FEATURE_RE.findall(block or "")
@@ -177,12 +322,20 @@ def status_profile(profile: Path) -> None:
         print("installed features:")
         for fid in features:
             print(f"  {fid}")
+    if install_info is not None:
+        if install_info.kind == "snap":
+            print("autoconfig: unavailable (snap)")
+        elif system.is_ours(install_info.cfg):
+            print(f"autoconfig: installed in {install_info.config_dir} ({install_info.kind})")
+        else:
+            print(f"autoconfig: not installed ({install_info.kind})")
 
 
 def add_profile_options(p) -> None:
     p.add_argument("--profile", help="'default', a profile name, or a profile folder path")
     p.add_argument("--all-profiles", action="store_true", help="act on every profile")
     p.add_argument("--interactive", action="store_true", help="choose the profile from a list")
+    p.add_argument("--install-dir", help="Firefox install directory (autoconfig layer)")
     p.add_argument("--firefox-dir", help="Firefox config folder holding profiles.ini (default: per platform)")
 
 
@@ -192,13 +345,17 @@ def main(argv=None) -> int:
     p = sub.add_parser("install", help="apply a TOML config to a profile")
     p.add_argument("--config", required=True)
     add_profile_options(p)
-    p.add_argument("--install-dir", help="Firefox install directory (autoconfig layer)")
+    p.add_argument("--allow-running", action="store_true", help="only warn while Firefox runs")
+    p.add_argument("--no-autoconfig", action="store_true", help="profile layer only (no root needed)")
+    p.add_argument("--firefox-version", help="Firefox version (default: read from the install directory)")
     p.add_argument("--features-dir", help="feature folders (default: shipped features)")
     p.set_defaults(func=install)
     for name, func, helptext in (("uninstall", uninstall, "remove everything installed from a profile"),
                                  ("status", status, "show installed features of a profile")):
         q = sub.add_parser(name, help=helptext)
         add_profile_options(q)
+        if name == "uninstall":
+            q.add_argument("--allow-running", action="store_true", help="only warn while Firefox runs")
         q.set_defaults(func=func)
     args = parser.parse_args(argv)
     return args.func(args)
