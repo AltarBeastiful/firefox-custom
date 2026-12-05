@@ -110,7 +110,7 @@ def make_profile(tmp: Path, customized: bool) -> Path:
         'user_pref("browser.startup.homepage_override.mstone", "ignore");\nuser_pref("browser.tabs.warnOnClose", false);\n'
         'user_pref("media.autoplay.default", 5);\nuser_pref("media.autoplay.blocking_policy", 2);\n'
         'user_pref("browser.urlbar.suggest.quicksuggest.sponsored", false);\n'
-        'user_pref("browser.newtabpage.enabled", false);\nuser_pref("startup.homepage_welcome_url", "");\n' % PORT)
+        'user_pref("startup.homepage_welcome_url", "");\n' % PORT)
     if customized:
         (tmp / "config.toml").write_text('extends = "chrome-parity"\n[features]\ngamma22-colors = false\nrestore-session = false\n'
                                          'web-apps = false\n')
@@ -185,6 +185,13 @@ def shot_context(m, base, grab_to):
     subprocess.run(["xdotool", "key", "Escape"], env=dict(os.environ, DISPLAY=DISPLAY), check=True)
 
 
+def shot_newtab(m, base, grab_to):
+    open_tabs(m, base, ["docs"])
+    m.chrome("gBrowser.selectedTab = gBrowser.addTab('about:newtab', {triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal()}); return 1")
+    time.sleep(4)
+    grab_to("clean-new-tab")
+
+
 def shot_urlbar(m, base, grab_to):
     open_tabs(m, base, ["docs", "news", "video", "mail"])
     m.chrome("gBrowser.selectedTab = gBrowser.addTab('about:blank', {triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal()}); return 1")
@@ -203,11 +210,11 @@ def run_chrome(wanted):
         return
     env = dict(os.environ, DISPLAY=DISPLAY)
     base = "http://127.0.0.1:%d" % SITE_PORT
-    for name, feature in (("context", "context-menus"), ("urlbar", "address-bar-favicon")):
+    for name, feature in (("context", "context-menus"), ("urlbar", "address-bar-favicon"), ("tabs", "pinned-tab-width")):
         if wanted and not any(w in name for w in wanted):
             continue
         with tempfile.TemporaryDirectory() as t:
-            urls = [f"{base}/docs"] if name == "context" else [f"{base}/{p}" for p in ("docs", "news", "video", "mail")]
+            urls = [f"{base}/docs"] if name == "context" else [f"{base}/docs", f"{base}/mail", f"{base}/news", f"{base}/index"] if name == "tabs" else [f"{base}/{p}" for p in ("docs", "news", "video", "mail")]
             chrome = subprocess.Popen(["google-chrome", f"--user-data-dir={t}", "--no-first-run", "--no-default-browser-check",
                                        "--ozone-platform=x11", "--force-dark-mode", "--window-position=0,0",
                                        f"--window-size={SIZE[0]},{SIZE[1]}", "--disable-features=Translate", *urls],
@@ -216,6 +223,15 @@ def run_chrome(wanted):
                 time.sleep(7)
                 if name == "context":
                     subprocess.run(["xdotool", "mousemove", "300", "300", "click", "3"], env=env, check=True)
+                elif name == "newtab":
+                    subprocess.run(["xdotool", "key", "ctrl+t"], env=env, check=True)
+                elif name == "tabs":
+                    for x in (60, 150):  # pin the first two tabs from the tab context menu
+                        subprocess.run(["xdotool", "mousemove", str(x), "20", "click", "3"], env=env, check=True)
+                        time.sleep(1)
+                        subprocess.run(["xdotool", "mousemove_relative", "50", "209", "click", "1"], env=env, check=True)
+                        time.sleep(1)
+                    subprocess.run(["xdotool", "mousemove", "500", "300", "click", "1"], env=env, check=True)
                 else:
                     subprocess.run(["xdotool", "key", "ctrl+t"], env=env, check=True)
                     time.sleep(1)

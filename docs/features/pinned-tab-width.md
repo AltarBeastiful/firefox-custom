@@ -21,4 +21,4 @@ A Chrome, Firefox default and Firefox customized trio is required for visual fea
 
 | Chrome | Firefox default | Firefox customized |
 | --- | --- | --- |
-| `screenshots/pinned-tab-width/chrome.png` (placeholder) | ![Firefox default](../screenshots/pinned-tab-width/firefox-default.png) | ![Firefox customized](../screenshots/pinned-tab-width/firefox-customized.png) |
+| ![Chrome](../screenshots/pinned-tab-width/chrome.png) | ![Firefox default](../screenshots/pinned-tab-width/firefox-default.png) | ![Firefox customized](../screenshots/pinned-tab-width/firefox-customized.png) |

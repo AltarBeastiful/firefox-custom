@@ -59,12 +59,14 @@ def page(feature) -> str:
     lines.append("")
     if m.get("options"):
         lines += option_lines(m["options"])
-    lines += ["## Screenshots", "",
-              "A Chrome, Firefox default and Firefox customized trio is required for visual features."
-              if visual else "Screenshots are optional for this feature (it changes preferences, not looks).", "",
-              "| " + " | ".join(label for _, label in SHOTS) + " |",
-              "| " + " | ".join("---" for _ in SHOTS) + " |",
-              "| " + " | ".join(shot_cell(m['id'], key, label) for key, label in SHOTS) + " |", ""]
+    have = any((SHOTS_DIR / m["id"] / f"{key}.png").exists() for key, _ in SHOTS)
+    if visual or have:
+        lines += ["## Screenshots", "",
+                  "A Chrome, Firefox default and Firefox customized trio is required for visual features."
+                  if visual else "Screenshots are optional for this feature (it changes preferences, not looks).", "",
+                  "| " + " | ".join(label for _, label in SHOTS) + " |",
+                  "| " + " | ".join("---" for _ in SHOTS) + " |",
+                  "| " + " | ".join(shot_cell(m['id'], key, label) for key, label in SHOTS) + " |", ""]
     return "\n".join(lines)
 
 
