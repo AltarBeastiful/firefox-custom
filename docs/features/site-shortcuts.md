@@ -2,7 +2,7 @@
 
 # Site shortcuts
 
-Type a short keyword in the address bar and press Enter to open a site, like Chrome's search engines without a %s.
+Search engines (and an optional list) whose URL has no %s act as shortcuts: type the keyword and press Enter to open the site, as in Chrome.
 
 - Id: `site-shortcuts`
 - Category: address bar

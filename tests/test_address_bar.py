@@ -103,3 +103,13 @@ class SiteShortcutsTests(AddressBarTests):
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertIn("gh=https://github.com yt=https://youtube.com", self.cfg)
         self.assertNotIn("{{shortcuts}}", self.cfg)
+
+    def test_termless_search_engines_are_accepted_and_used(self):
+        result = self.install(**{"site-shortcuts": True})
+        self.assertEqual(0, result.returncode, result.stderr)
+        # The add-engine dialog's URL field no longer demands %s ...
+        for needle in ("addEngine.xhtml", "engineUrl", "setCustomValidity"):
+            self.assertIn(needle, self.cfg)
+        # ... and aliases of engines whose URL ignores the terms open it on Enter.
+        for needle in ("getEngines", "browser-search-engine-modified", "aliases"):
+            self.assertIn(needle, self.cfg)

@@ -1,6 +1,6 @@
 id = "site-shortcuts"
 title = "Site shortcuts"
-description = "Type a short keyword in the address bar and press Enter to open a site, like Chrome's search engines without a %s."
+description = "Search engines (and an optional list) whose URL has no %s act as shortcuts: type the keyword and press Enter to open the site, as in Chrome."
 category = "address bar"
 platforms = ["linux", "windows", "macos"]
 root = true
