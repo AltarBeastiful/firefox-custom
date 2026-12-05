@@ -1,0 +1,14 @@
+id = "site-shortcuts"
+title = "Site shortcuts"
+description = "Type a short keyword in the address bar and press Enter to open a site, like Chrome's search engines without a %s."
+category = "address bar"
+platforms = ["linux", "windows", "macos"]
+root = true
+default = false
+tested_versions = ["161.0"]
+requires = []
+conflicts = []
+
+[options.shortcuts]
+type = "string"
+default = ""

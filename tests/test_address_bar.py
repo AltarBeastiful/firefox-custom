@@ -89,3 +89,17 @@ class AddressBarTests(CliTestCase):
         js = self.sandbox.write("check/mozilla.js", self.cfg)
         check = subprocess.run([node, "--check", str(js)], capture_output=True, text=True)
         self.assertEqual(0, check.returncode, check.stderr)
+
+
+class SiteShortcutsTests(AddressBarTests):
+    def test_shortcuts_are_substituted_into_the_script(self):
+        cfg = self.sandbox.write(
+            "config.toml",
+            '[features]\nsite-shortcuts = true\n[options.site-shortcuts]\n'
+            'shortcuts = "gh=https://github.com yt=https://youtube.com"\n')
+        result = self.sandbox.run(
+            "install", "--config", str(cfg), "--profile", str(self.sandbox.profile),
+            "--install-dir", str(self.sandbox.install_dir))
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn("gh=https://github.com yt=https://youtube.com", self.cfg)
+        self.assertNotIn("{{shortcuts}}", self.cfg)
