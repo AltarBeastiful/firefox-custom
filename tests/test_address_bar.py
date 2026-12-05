@@ -4,7 +4,7 @@ import subprocess
 from tests.harness import CliTestCase
 
 
-class AddressBarTests(CliTestCase):
+class AddressBarBase(CliTestCase):
     def install(self, **features):
         body = "".join(f"{k} = {str(v).lower()}\n" for k, v in features.items())
         cfg = self.sandbox.write("config.toml", f"[features]\n{body}")
@@ -27,6 +27,8 @@ class AddressBarTests(CliTestCase):
     def user_js(self):
         return self.text(self.sandbox.profile / "user.js")
 
+
+class AddressBarTests(AddressBarBase):
     def test_favicon_installs_script_and_css_without_urlbar_prefs(self):
         result = self.install(**{"address-bar-favicon": True})
         self.assertEqual(0, result.returncode, result.stderr)
@@ -91,15 +93,23 @@ class AddressBarTests(CliTestCase):
         self.assertEqual(0, check.returncode, check.stderr)
 
 
-class SiteShortcutsTests(AddressBarTests):
-    def test_shortcuts_are_substituted_into_the_script(self):
+class SiteShortcutsTests(AddressBarBase):
+    def install_shortcuts(self, value):
         cfg = self.sandbox.write(
             "config.toml",
             '[features]\nsite-shortcuts = true\n[options.site-shortcuts]\n'
-            'shortcuts = "gh=https://github.com yt=https://youtube.com"\n')
-        result = self.sandbox.run(
+            f"shortcuts = '{value}'\n")
+        return self.sandbox.run(
             "install", "--config", str(cfg), "--profile", str(self.sandbox.profile),
             "--install-dir", str(self.sandbox.install_dir))
+
+    def test_quotes_and_backslashes_in_shortcuts_cannot_break_the_script(self):
+        result = self.install_shortcuts('a=https://x.com/"; evil(); "\\')
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn(r'"a=https://x.com/\"; evil(); \"\\"', self.cfg)
+
+    def test_shortcuts_are_substituted_into_the_script(self):
+        result = self.install_shortcuts("gh=https://github.com yt=https://youtube.com")
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertIn("gh=https://github.com yt=https://youtube.com", self.cfg)
         self.assertNotIn("{{shortcuts}}", self.cfg)
@@ -108,8 +118,14 @@ class SiteShortcutsTests(AddressBarTests):
         result = self.install(**{"site-shortcuts": True})
         self.assertEqual(0, result.returncode, result.stderr)
         # The add-engine dialog's URL field no longer demands %s ...
-        for needle in ("addEngine.xhtml", "engineUrl", "setCustomValidity"):
+        for needle in ("addEngine.xhtml", "engineUrl", "setCustomValidity", "isComposing"):
             self.assertIn(needle, self.cfg)
         # ... and aliases of engines whose URL ignores the terms open it on Enter.
         for needle in ("getEngines", "browser-search-engine-modified", "aliases"):
             self.assertIn(needle, self.cfg)
+
+    def test_search_service_comes_from_its_module_not_services_search(self):
+        # Services.search does not exist in Firefox 161 (checked in a real profile).
+        self.install(**{"site-shortcuts": True})
+        self.assertIn("moz-src:///toolkit/components/search/SearchService.sys.mjs", self.cfg)
+        self.assertNotIn("Services.search", self.cfg.replace("There is no Services.search", ""))

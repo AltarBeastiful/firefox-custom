@@ -331,7 +331,8 @@ def option_values(fid: str, manifest: dict, given: dict) -> dict:
 def payloads(folder: Path, manifest: dict, values: dict, filename: str) -> list:
     """Texts of one payload kind: the feature's file, then one per enum option choice.
 
-    Number and string options are substituted by name: `{{name}}` becomes the value.
+    Number and string options are substituted by name: `{{name}}` becomes the value
+    (a string is escaped for a double-quoted JS string, as payloads quote it).
     """
     declared = manifest.get("options", {})
     paths = [folder / filename]
@@ -343,8 +344,12 @@ def payloads(folder: Path, manifest: dict, values: dict, filename: str) -> list:
             continue
         text = path.read_text(encoding="utf-8")
         for name, opt in declared.items():
-            if opt["type"] != "enum":
-                text = text.replace("{{" + name + "}}", str(values[name]))
+            if opt["type"] == "enum":
+                continue
+            value = str(values[name])
+            if opt["type"] == "string":
+                value = json.dumps(value, ensure_ascii=False)[1:-1]
+            text = text.replace("{{" + name + "}}", value)
         texts.append(text)
     return texts
 

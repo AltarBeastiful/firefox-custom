@@ -16,18 +16,34 @@ try {
     }
   }
 
+  // There is no Services.search in Firefox 161; the dialog uses this module.
+  const { SearchService } = ChromeUtils.importESModule(
+    "moz-src:///toolkit/components/search/SearchService.sys.mjs"
+  );
+
+  const guard = fn => (...args) => {
+    try {
+      return fn(...args);
+    } catch (ex) {
+      Components.utils.reportError(ex);
+      return undefined;
+    }
+  };
+
   // Keyword -> URL, rebuilt whenever the search engines change.
   let shortcuts = new Map(fromOption);
   const refresh = async () => {
     try {
-      await Services.search.init();
+      await SearchService.init();
       const map = new Map(fromOption);
-      for (const engine of await Services.search.getEngines()) {
-        const a = engine.getSubmission("a");
-        const b = engine.getSubmission("b");
-        if (a?.uri && !a.postData && a.uri.spec == b?.uri.spec) {
+      for (const engine of await SearchService.getEngines()) {
+        // An engine whose URL ignores the search terms gives the same one for
+        // any two terms.
+        const first = engine.getSubmission("probe-one");
+        const second = engine.getSubmission("probe-two");
+        if (first?.uri && !first.postData && first.uri.spec == second?.uri.spec) {
           for (const alias of engine.aliases) {
-            map.set(alias.toLowerCase(), a.uri.spec);
+            map.set(alias.toLowerCase(), first.uri.spec);
           }
         }
       }
@@ -39,45 +55,41 @@ try {
   refresh();
   Services.obs.addObserver(refresh, "browser-search-engine-modified");
 
-  // The add-engine dialog refuses a URL without %s: treat a valid http(s) URL
-  // in its URL field as valid whatever the message.
-  Services.obs.addObserver(win => {
-    try {
-      if (!win.location.href.endsWith("addEngine.xhtml")) {
+  // The add-engine dialog refuses a URL without %s. Its document is still
+  // about:blank when its window is created, so the check is made at call time:
+  // a valid http(s) URL in its URL field is accepted whatever the message.
+  Services.obs.addObserver(guard(win => {
+    const proto = win.HTMLInputElement.prototype;
+    const original = proto.setCustomValidity;
+    proto.setCustomValidity = function (message) {
+      if (message && this.id == "engineUrl" &&
+          this.ownerDocument.location.href.endsWith("addEngine.xhtml") &&
+          /^https?:$/.test(win.URL.parse(this.value.trim())?.protocol)) {
+        message = "";
+      }
+      return original.call(this, message);
+    };
+  }), "chrome-document-global-created");
+
+  Services.obs.addObserver(guard(win => {
+    const urlbar = win.gURLBar;
+    const field = urlbar.inputField;
+    // Capture phase: runs before the urlbar's own Enter handling, which
+    // then reads the replaced value and navigates to it.
+    field.addEventListener("keydown", e => {
+      if (e.key != "Enter" || e.isComposing || urlbar.searchMode) {
         return;
       }
-      const proto = win.HTMLInputElement.prototype;
-      const original = proto.setCustomValidity;
-      proto.setCustomValidity = function (message) {
-        if (message && this.id == "engineUrl" &&
-            /^https?:$/.test(win.URL.parse(this.value.trim())?.protocol)) {
-          message = "";
-        }
-        return original.call(this, message);
-      };
-    } catch (ex) {
-      Components.utils.reportError(ex);
-    }
-  }, "chrome-document-global-created");
-
-  Services.obs.addObserver(win => {
-    try {
-      const urlbar = win.gURLBar;
-      // Capture phase: runs before the urlbar's own Enter handling, which
-      // then reads the replaced value and navigates to it.
-      urlbar.inputField.addEventListener("keydown", e => {
-        if (e.key != "Enter" || urlbar.searchMode) {
-          return;
-        }
-        const url = shortcuts.get(urlbar.value.trim().toLowerCase());
-        if (url) {
-          urlbar.value = url;
-        }
-      }, true);
-    } catch (ex) {
-      Components.utils.reportError(ex);
-    }
-  }, "browser-delayed-startup-finished");
+      // Without the autofilled (selected) tail: "gh" autofilling "github.com/".
+      const value = field.value;
+      const typed = field.selectionEnd == value.length
+        ? value.slice(0, field.selectionStart) : value;
+      const url = shortcuts.get(typed.trim().toLowerCase());
+      if (url) {
+        urlbar.value = url;
+      }
+    }, true);
+  }), "browser-delayed-startup-finished");
 } catch (ex) {
   Components.utils.reportError(ex);
 }
