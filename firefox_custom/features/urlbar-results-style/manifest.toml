@@ -1,6 +1,6 @@
 id = "urlbar-results-style"
-title = "Address bar suggestion highlight"
-description = "The selected suggestion in the address bar dropdown is a soft grey pill with a thin blue bar on its left, as in Chrome, instead of a solid blue row."
+title = "Address bar highlights"
+description = "The selected suggestion in the address bar dropdown is a soft grey pill with a thin blue bar on its left, and selected text in the address bar is a muted dark blue, as in Chrome, instead of the system accent color."
 category = "address bar"
 platforms = ["linux", "windows", "macos"]
 root = false

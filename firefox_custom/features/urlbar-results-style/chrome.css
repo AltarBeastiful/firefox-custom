@@ -28,3 +28,11 @@
 .urlbarView-row[selected] .urlbarView-title-separator::before {
   color: inherit !important;
 }
+
+/* Selected text in the address bar (autofilled part, select-all): Chrome's
+   muted dark blue with white text, instead of the system accent color. */
+#urlbar-input::selection,
+#urlbar-input *::selection {
+  background-color: #014b76 !important;
+  color: #ffffff !important;
+}
