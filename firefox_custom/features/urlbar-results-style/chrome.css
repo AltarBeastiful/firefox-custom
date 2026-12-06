@@ -1,14 +1,11 @@
 /* ===== Chrome-like selected suggestion: grey pill, blue bar on the left ===== */
 
-#urlbar {
-  /* Firefox 161 names; the system accent color is its default */
+.urlbarView-row {
+  /* Set on the row itself: the view sets its own selected color when a theme is
+     installed (lwtheme), which beats a value inherited from #urlbar. */
   --urlbarview-background-color-selected: color-mix(in srgb, currentColor 14%, transparent) !important;
   --urlbarview-background-color-hover: color-mix(in srgb, currentColor 8%, transparent) !important;
-  /* Keep normal text on the selected row, not the accent's contrast color */
   --urlbarview-text-color-selected: currentColor !important;
-}
-
-.urlbarView-row {
   position: relative !important;
   border-radius: 16px !important;
 }
