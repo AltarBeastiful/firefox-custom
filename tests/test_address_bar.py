@@ -94,26 +94,6 @@ class AddressBarTests(AddressBarBase):
 
 
 class SiteShortcutsTests(AddressBarBase):
-    def install_shortcuts(self, value):
-        cfg = self.sandbox.write(
-            "config.toml",
-            '[features]\nsite-shortcuts = true\n[options.site-shortcuts]\n'
-            f"shortcuts = '{value}'\n")
-        return self.sandbox.run(
-            "install", "--config", str(cfg), "--profile", str(self.sandbox.profile),
-            "--install-dir", str(self.sandbox.install_dir))
-
-    def test_quotes_and_backslashes_in_shortcuts_cannot_break_the_script(self):
-        result = self.install_shortcuts('a=https://x.com/"; evil(); "\\')
-        self.assertEqual(0, result.returncode, result.stderr)
-        self.assertIn(r'"a=https://x.com/\"; evil(); \"\\"', self.cfg)
-
-    def test_shortcuts_are_substituted_into_the_script(self):
-        result = self.install_shortcuts("gh=https://github.com yt=https://youtube.com")
-        self.assertEqual(0, result.returncode, result.stderr)
-        self.assertIn("gh=https://github.com yt=https://youtube.com", self.cfg)
-        self.assertNotIn("{{shortcuts}}", self.cfg)
-
     def test_termless_search_engines_are_accepted_and_used(self):
         result = self.install(**{"site-shortcuts": True})
         self.assertEqual(0, result.returncode, result.stderr)

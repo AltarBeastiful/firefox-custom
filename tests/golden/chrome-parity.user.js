@@ -22,6 +22,7 @@ user_pref("browser.urlbar.suggest.trending", false);
 // feature: tab-sound-indicator
 // feature: hide-autoplay-icon
 // feature: pinned-tab-close
+// feature: site-shortcuts
 // feature: gamma22-colors
 user_pref("gfx.color_management.mode", 1);
 user_pref("gfx.color_management.display_profile", "{DATA_DIR}/icc/srgb-gamma22-firefox.icc");

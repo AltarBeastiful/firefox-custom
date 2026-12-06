@@ -2,15 +2,11 @@
 
 # Site shortcuts
 
-Search engines (and an optional list) whose URL has no %s act as shortcuts: type the keyword and press Enter to open the site, as in Chrome.
+Search engines whose URL has no %s act as shortcuts: type the keyword and press Enter to open the site, as in Chrome. Add them in Settings > Search.
 
 - Id: `site-shortcuts`
 - Category: address bar
 - Platforms: Linux, macOS, Windows
 - Root: yes. Needs the root layer (autoconfig, installed with elevated rights).
-- Enabled by default: no
+- Enabled by default: yes
 - Tested Firefox versions: 161.0
-
-## Options
-
-- `shortcuts`: string; default ``

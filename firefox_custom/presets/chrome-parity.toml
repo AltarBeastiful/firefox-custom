@@ -12,6 +12,7 @@ urlbar-tweaks = true
 tab-sound-indicator = true
 hide-autoplay-icon = true
 pinned-tab-close = true
+site-shortcuts = true
 gamma22-colors = true
 
 # Option values: the Chrome-like choice for each option.

@@ -1,21 +1,9 @@
 // Site shortcuts: typing exactly a keyword and pressing Enter opens its site,
-// as Chrome's search engines without a %s do. Keywords come from
-//  - search engines (Settings > Search > Search Shortcuts) whose URL does not
-//    use the search terms, once the add-engine dialog accepts them (below),
-//  - the optional single-line option: "gh=https://github.com yt=https://youtube.com"
-//    (entries separated by spaces or commas, keyword and URL by the first "=").
+// as Chrome's search engines without a %s do. Keywords are the aliases of
+// search engines (Settings > Search > Search Shortcuts) whose URL does not use
+// the search terms; the add-engine dialog is patched to accept such a URL.
 
 try {
-  const fromOption = new Map();
-  for (const entry of "{{shortcuts}}".split(/[\s,]+/)) {
-    const i = entry.indexOf("=");
-    const key = entry.slice(0, i).toLowerCase();
-    const url = entry.slice(i + 1);
-    if (i > 0 && /^https?:\/\//.test(url)) {
-      fromOption.set(key, url);
-    }
-  }
-
   // There is no Services.search in Firefox 161; the dialog uses this module.
   const { SearchService } = ChromeUtils.importESModule(
     "moz-src:///toolkit/components/search/SearchService.sys.mjs"
@@ -31,11 +19,11 @@ try {
   };
 
   // Keyword -> URL, rebuilt whenever the search engines change.
-  let shortcuts = new Map(fromOption);
+  let shortcuts = new Map();
   const refresh = async () => {
     try {
       await SearchService.init();
-      const map = new Map(fromOption);
+      const map = new Map();
       for (const engine of await SearchService.getEngines()) {
         // An engine whose URL ignores the search terms gives the same one for
         // any two terms.

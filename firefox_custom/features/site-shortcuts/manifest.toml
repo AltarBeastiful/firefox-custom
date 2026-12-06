@@ -1,14 +1,10 @@
 id = "site-shortcuts"
 title = "Site shortcuts"
-description = "Search engines (and an optional list) whose URL has no %s act as shortcuts: type the keyword and press Enter to open the site, as in Chrome."
+description = "Search engines whose URL has no %s act as shortcuts: type the keyword and press Enter to open the site, as in Chrome. Add them in Settings > Search."
 category = "address bar"
 platforms = ["linux", "windows", "macos"]
 root = true
-default = false
+default = true
 tested_versions = ["161.0"]
 requires = []
 conflicts = []
-
-[options.shortcuts]
-type = "string"
-default = ""
