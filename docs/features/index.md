@@ -42,4 +42,4 @@ Every feature is a folder with a manifest; this catalogue is generated from them
 
 ## toolbar
 
-- [Toolbar separator](toolbar-separator.md): A thin vertical separator between the extensions button and the app menu, as in Chrome.
+- [Toolbar separator](toolbar-separator.md): Thin vertical separators on the toolbar, before the profile button and after the extensions button, as in Chrome.

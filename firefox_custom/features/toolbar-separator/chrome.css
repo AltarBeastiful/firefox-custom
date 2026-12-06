@@ -1,13 +1,19 @@
-/* Thin vertical line after the extensions button, before the app menu
-   (and the profile/account button when shown), like Chrome's toolbar separator. */
-#unified-extensions-button {
+/* Thin vertical lines like Chrome's toolbar separators: before the
+   profile/account button, and after the extensions button (before the app menu). */
+#unified-extensions-button,
+#fxa-toolbar-menu-button {
   position: relative !important;
+}
+#unified-extensions-button {
   margin-inline-end: 8px !important;
 }
-#unified-extensions-button::after {
+#fxa-toolbar-menu-button {
+  margin-inline-start: 8px !important;
+}
+#unified-extensions-button::after,
+#fxa-toolbar-menu-button::before {
   content: "" !important;
   position: absolute !important;
-  inset-inline-end: -5px !important;
   top: 50% !important;
   width: 1px !important;
   height: 18px !important;
@@ -15,4 +21,10 @@
   background: currentColor !important;
   opacity: 0.35 !important;
   pointer-events: none !important;
+}
+#unified-extensions-button::after {
+  inset-inline-end: -5px !important;
+}
+#fxa-toolbar-menu-button::before {
+  inset-inline-start: -5px !important;
 }

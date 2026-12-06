@@ -1,6 +1,6 @@
 id = "toolbar-separator"
 title = "Toolbar separator"
-description = "A thin vertical separator between the extensions button and the app menu, as in Chrome."
+description = "Thin vertical separators on the toolbar, before the profile button and after the extensions button, as in Chrome."
 category = "toolbar"
 platforms = ["linux", "windows", "macos"]
 root = false

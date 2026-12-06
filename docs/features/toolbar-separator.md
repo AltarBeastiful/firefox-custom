@@ -2,7 +2,7 @@
 
 # Toolbar separator
 
-A thin vertical separator between the extensions button and the app menu, as in Chrome.
+Thin vertical separators on the toolbar, before the profile button and after the extensions button, as in Chrome.
 
 - Id: `toolbar-separator`
 - Category: toolbar
