@@ -1,0 +1,32 @@
+/* ===== Chrome-like selected suggestion: grey pill, blue bar on the left ===== */
+
+#urlbar {
+  --urlbarView-highlight-background: color-mix(in srgb, currentColor 14%, transparent) !important;
+  --urlbarView-hover-background: color-mix(in srgb, currentColor 8%, transparent) !important;
+  /* Keep normal text on the selected row, not the theme's highlight text color */
+  --urlbarView-highlight-color: inherit !important;
+}
+
+.urlbarView-row {
+  position: relative !important;
+  border-radius: 16px !important;
+}
+
+.urlbarView-row[selected]::before {
+  content: "" !important;
+  position: absolute !important;
+  inset-inline-start: 0 !important;
+  top: 4px !important;
+  bottom: 4px !important;
+  width: 3px !important;
+  border-radius: 3px !important;
+  background: #8ab4f8 !important;
+}
+
+/* Selected row: titles and URLs stay readable on grey */
+.urlbarView-row[selected] .urlbarView-title,
+.urlbarView-row[selected] .urlbarView-url,
+.urlbarView-row[selected] .urlbarView-action,
+.urlbarView-row[selected] .urlbarView-title-separator::before {
+  color: inherit !important;
+}

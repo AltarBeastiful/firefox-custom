@@ -15,6 +15,7 @@ pinned-tab-close = true
 site-shortcuts = true
 gamma22-colors = true
 toolbar-separator = true
+urlbar-results-style = true
 
 # Option values: the Chrome-like choice for each option.
 [options.pinned-tab-width]

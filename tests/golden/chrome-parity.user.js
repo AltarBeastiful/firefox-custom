@@ -29,5 +29,6 @@ user_pref("gfx.color_management.display_profile", "{DATA_DIR}/icc/srgb-gamma22-f
 user_pref("gfx.color_management.enablev4", false);
 user_pref("gfx.wayland.color-management", true);
 // feature: toolbar-separator
+// feature: urlbar-results-style
 user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
 // END firefox-custom
