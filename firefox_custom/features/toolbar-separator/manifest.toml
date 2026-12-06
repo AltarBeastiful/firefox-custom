@@ -1,0 +1,10 @@
+id = "toolbar-separator"
+title = "Toolbar separator"
+description = "A thin vertical separator between the extensions button and the app menu, as in Chrome."
+category = "toolbar"
+platforms = ["linux", "windows", "macos"]
+root = false
+default = true
+tested_versions = ["161.0"]
+requires = []
+conflicts = []

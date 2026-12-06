@@ -38,3 +38,7 @@ Every feature is a folder with a manifest; this catalogue is generated from them
 - [Ctrl+W twice closes a pinned tab](pinned-tab-close.md): Closing a pinned tab with the keyboard needs a second Ctrl+W within two seconds, announced by a toast, as in Chrome.
 - [Hide the blocked-autoplay icon](hide-autoplay-icon.md): No play-circle icon on tabs whose autoplay media was blocked, as in Chrome; real sound and mute indicators stay.
 - [Pinned and narrow tab width](pinned-tab-width.md): Narrower pinned tabs with a centred icon, and tabs that can shrink like Chrome's.
+
+## toolbar
+
+- [Toolbar separator](toolbar-separator.md): A thin vertical separator between the extensions button and the app menu, as in Chrome.

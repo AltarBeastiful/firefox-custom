@@ -38,7 +38,7 @@ class PresetTests(PresetCase):
         self.assert_golden(self.sandbox.profile / "user.js", "chrome-parity.user.js")
 
     def test_config_overrides_a_preset_feature(self):
-        result = self.install('extends = "chrome-parity"\n[features]\nalt-no-menu = false\npinned-tab-width = false\nrestore-session = false\nweb-apps = false\nclean-new-tab = false\ncontext-menus = false\naddress-bar-favicon = false\nurlbar-tweaks = false\ntab-sound-indicator = false\nhide-autoplay-icon = false\npinned-tab-close = false\nsite-shortcuts = false\ngamma22-colors = false\n')
+        result = self.install('extends = "chrome-parity"\n[features]\nalt-no-menu = false\npinned-tab-width = false\nrestore-session = false\nweb-apps = false\nclean-new-tab = false\ncontext-menus = false\naddress-bar-favicon = false\nurlbar-tweaks = false\ntab-sound-indicator = false\nhide-autoplay-icon = false\npinned-tab-close = false\nsite-shortcuts = false\ngamma22-colors = false\ntoolbar-separator = false\n')
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertEqual("", self.user_js())
 
@@ -49,7 +49,7 @@ class PresetTests(PresetCase):
 
     def test_user_dir_preset_can_extend_another_preset(self):
         self.sandbox.env["FIREFOX_CUSTOM_CONFIG_DIR"] = str(self.sandbox.root / "cfg")
-        self.sandbox.write("cfg/presets/mine.toml", 'extends = "chrome-parity"\n[features]\nalt-no-menu = false\npinned-tab-width = false\nrestore-session = false\nweb-apps = false\nclean-new-tab = false\ncontext-menus = false\naddress-bar-favicon = false\nurlbar-tweaks = false\ntab-sound-indicator = false\nhide-autoplay-icon = false\npinned-tab-close = false\nsite-shortcuts = false\ngamma22-colors = false\n')
+        self.sandbox.write("cfg/presets/mine.toml", 'extends = "chrome-parity"\n[features]\nalt-no-menu = false\npinned-tab-width = false\nrestore-session = false\nweb-apps = false\nclean-new-tab = false\ncontext-menus = false\naddress-bar-favicon = false\nurlbar-tweaks = false\ntab-sound-indicator = false\nhide-autoplay-icon = false\npinned-tab-close = false\nsite-shortcuts = false\ngamma22-colors = false\ntoolbar-separator = false\n')
         result = self.install('extends = "mine"\n')
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertEqual("", self.user_js())

@@ -6,7 +6,7 @@ from pathlib import Path
 
 from .assets import ASSETS
 
-CATEGORIES = {"tabs", "menus", "address bar", "colors", "keyboard", "new tab", "privacy", "startup"}
+CATEGORIES = {"tabs", "menus", "address bar", "toolbar", "colors", "keyboard", "new tab", "privacy", "startup"}
 PLATFORMS = {"linux", "windows", "macos"}
 # Keyboard layouts a feature may be specific to (optional `layout` manifest field).
 LAYOUTS = {"azerty"}

@@ -26,7 +26,7 @@ Firefox default / Firefox customized screenshot trio. Pref-only features may ski
 id = "my-feature"              # must equal the folder name
 title = "Short title"
 description = "One sentence on what changes, as seen by the user."
-category = "tabs"              # tabs, menus, address bar, colors, keyboard, new tab, privacy, startup
+category = "tabs"              # tabs, menus, address bar, toolbar, colors, keyboard, new tab, privacy, startup
 platforms = ["linux", "windows", "macos"]
 root = false                   # true when it needs the autoconfig (root) layer
 default = true                 # on by default in the wizard
