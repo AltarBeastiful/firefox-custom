@@ -101,7 +101,7 @@ class SiteShortcutsTests(AddressBarBase):
         for needle in ("addEngine.xhtml", "engineUrl", "setCustomValidity", "isComposing"):
             self.assertIn(needle, self.cfg)
         # ... and aliases of engines whose URL ignores the terms open it on Enter.
-        for needle in ("getEngines", "browser-search-engine-modified", "aliases"):
+        for needle in ("getEngines", "browser-search-engine-modified", "aliases", "openTrustedLinkIn"):
             self.assertIn(needle, self.cfg)
 
     def test_search_service_comes_from_its_module_not_services_search(self):

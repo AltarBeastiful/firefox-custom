@@ -62,8 +62,7 @@ try {
   Services.obs.addObserver(guard(win => {
     const urlbar = win.gURLBar;
     const field = urlbar.inputField;
-    // Capture phase: runs before the urlbar's own Enter handling, which
-    // then reads the replaced value and navigates to it.
+    // Capture phase: runs before the urlbar's own Enter handling.
     field.addEventListener("keydown", e => {
       if (e.key != "Enter" || e.isComposing || urlbar.searchMode) {
         return;
@@ -74,7 +73,12 @@ try {
         ? value.slice(0, field.selectionStart) : value;
       const url = shortcuts.get(typed.trim().toLowerCase());
       if (url) {
-        urlbar.value = url;
+        // The urlbar would navigate from its selected result (a search for the
+        // keyword), not from the text, so open the site ourselves.
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        urlbar.view.close();
+        win.openTrustedLinkIn(url, e.altKey || e.ctrlKey ? "tab" : "current");
       }
     }, true);
   }), "browser-delayed-startup-finished");
