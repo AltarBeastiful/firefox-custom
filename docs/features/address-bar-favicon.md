@@ -2,7 +2,7 @@
 
 # Address bar favicon
 
-While typing, the address bar shows the favicon of the site being autocompleted in place of the search engine icon, with no search engine selector pill.
+While typing, the address bar shows the favicon of the site being autocompleted in place of the search engine icon, and the search engine selector appears as a plain icon without a pill.
 
 - Id: `address-bar-favicon`
 - Category: address bar

@@ -1,13 +1,13 @@
-/* ===== Chrome-like address bar icon: no search engine selector ===== */
+/* ===== Chrome-like address bar icon: plain icon, selector still clickable ===== */
 
-/* Plain icon: no pill, no arrow, not clickable. Search mode keeps its label. */
+/* Plain icon: no pill, no arrow, but still clickable to open the search engine
+   selector. Search mode keeps its label. */
 #urlbar:not([searchmode]) .searchmode-switcher {
   --button-background-color-muted: transparent !important;
   --button-background-color-muted-hover: transparent !important;
   --button-background-color-muted-active: transparent !important;
   --button-background-color-muted-selected: transparent !important;
   --button-border-color-muted: transparent !important;
-  pointer-events: none !important;
   /* Take back the space reserved for the hidden label */
   margin-inline-end: -8px !important;
 
