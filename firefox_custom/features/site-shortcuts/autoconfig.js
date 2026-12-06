@@ -77,8 +77,11 @@ try {
     providerRegistered = true;
     // The top result for a typed keyword: the site itself, with its favicon and
     // its page title when history knows it.
-    const { UrlbarProvider } = ChromeUtils.importESModule(
+    const { UrlbarProvider, UrlbarUtils } = ChromeUtils.importESModule(
       "moz-src:///browser/components/urlbar/UrlbarUtils.sys.mjs"
+    );
+    const { UrlbarProviderOpenTabs } = ChromeUtils.importESModule(
+      "moz-src:///browser/components/urlbar/UrlbarProviderOpenTabs.sys.mjs"
     );
     const { ProvidersManager } = ChromeUtils.importESModule(
       "moz-src:///browser/components/urlbar/UrlbarProvidersManager.sys.mjs"
@@ -106,15 +109,23 @@ try {
 
       startQuery(context, addCallback) {
         const { url, title } = shortcuts.get(keywordOf(context));
+        const payload = { url, title, icon: UrlbarShared.getIconForUrl(url) };
+        // Already open in a tab: "Switch to this tab", as in Chrome.
+        const withoutHash = u => u.replace(/#.*/, "");
+        const openUrl = [...UrlbarProviderOpenTabs.getOpenTabUrls(context.isPrivate)
+          .keys()].find(u => withoutHash(u) == withoutHash(url));
+        if (openUrl) {
+          payload.url = openUrl;
+          payload.userContext = UrlbarUtils.getUserContextData(0);
+          payload.tabGroup = null;
+        }
         addCallback(this, new UrlbarResult({
-          type: UrlbarShared.RESULT_TYPE.URL,
-          source: UrlbarShared.RESULT_SOURCE.OTHER_LOCAL,
+          type: openUrl ? UrlbarShared.RESULT_TYPE.TAB_SWITCH
+            : UrlbarShared.RESULT_TYPE.URL,
+          source: openUrl ? UrlbarShared.RESULT_SOURCE.TABS
+            : UrlbarShared.RESULT_SOURCE.OTHER_LOCAL,
           heuristic: true,
-          payload: {
-            url,
-            title,
-            icon: UrlbarShared.getIconForUrl(url),
-          },
+          payload,
           highlights: { title: UrlbarShared.HIGHLIGHT.TYPED },
         }));
       }
@@ -136,6 +147,13 @@ try {
     // Capture phase: runs before the urlbar's own Enter handling.
     field.addEventListener("keydown", e => {
       if (e.key != "Enter" || e.isComposing || urlbar.searchMode) {
+        return;
+      }
+      // "Switch to this tab" is handled by the urlbar itself.
+      const { UrlbarShared } = ChromeUtils.importESModule(
+        "chrome://browser/content/urlbar/UrlbarShared.mjs"
+      );
+      if (urlbar.view.selectedResult?.type == UrlbarShared.RESULT_TYPE.TAB_SWITCH) {
         return;
       }
       // Without the autofilled (selected) tail: "gh" autofilling "github.com/".

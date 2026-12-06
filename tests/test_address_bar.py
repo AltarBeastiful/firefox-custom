@@ -109,7 +109,8 @@ class SiteShortcutsTests(AddressBarBase):
         # A heuristic provider registered first, answering without waiting
         # (results are ordered by arrival), with the page icon in the payload.
         for needle in ("getInstanceForSap", "UrlbarProvider", "HEURISTIC",
-                       "manager.providers.unshift", "getIconForUrl"):
+                       "manager.providers.unshift", "getIconForUrl",
+                       "TAB_SWITCH", "getOpenTabUrls"):
             self.assertIn(needle, self.cfg)
 
     def test_search_service_comes_from_its_module_not_services_search(self):
