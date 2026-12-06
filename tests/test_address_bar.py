@@ -110,7 +110,8 @@ class SiteShortcutsTests(AddressBarBase):
         # (results are ordered by arrival), with the page icon in the payload.
         for needle in ("getInstanceForSap", "UrlbarProvider", "HEURISTIC",
                        "manager.providers.unshift", "getIconForUrl",
-                       "TAB_SWITCH", "getOpenTabUrls"):
+                       "TAB_SWITCH", "getOpenTabUrls",
+                       "UrlbarProviderGlobalActions", "UrlbarProviderTabToSearch"):
             self.assertIn(needle, self.cfg)
 
     def test_search_service_comes_from_its_module_not_services_search(self):

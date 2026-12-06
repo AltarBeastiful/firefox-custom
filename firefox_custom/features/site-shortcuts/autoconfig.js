@@ -138,6 +138,17 @@ try {
     manager.registerProvider(provider);
     manager.providers.splice(manager.providers.indexOf(provider), 1);
     manager.providers.unshift(provider);
+
+    // No second "Search with <engine>" chip (Tab would enter a search-terms
+    // mode) for a keyword: the site is the only answer, as in Chrome.
+    for (const other of manager.providers) {
+      if (["UrlbarProviderGlobalActions", "UrlbarProviderTabToSearch"].includes(other.name)) {
+        const isActive = other.isActive.bind(other);
+        other.isActive = (context, ...rest) =>
+          shortcuts.has(keywordOf(context)) ? Promise.resolve(false)
+            : isActive(context, ...rest);
+      }
+    }
   };
 
   Services.obs.addObserver(guard(win => {
