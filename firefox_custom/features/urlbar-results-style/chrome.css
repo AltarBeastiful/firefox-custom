@@ -1,10 +1,11 @@
 /* ===== Chrome-like selected suggestion: grey pill, blue bar on the left ===== */
 
 #urlbar {
-  --urlbarView-highlight-background: color-mix(in srgb, currentColor 14%, transparent) !important;
-  --urlbarView-hover-background: color-mix(in srgb, currentColor 8%, transparent) !important;
-  /* Keep normal text on the selected row, not the theme's highlight text color */
-  --urlbarView-highlight-color: inherit !important;
+  /* Firefox 161 names; the system accent color is its default */
+  --urlbarview-background-color-selected: color-mix(in srgb, currentColor 14%, transparent) !important;
+  --urlbarview-background-color-hover: color-mix(in srgb, currentColor 8%, transparent) !important;
+  /* Keep normal text on the selected row, not the accent's contrast color */
+  --urlbarview-text-color-selected: currentColor !important;
 }
 
 .urlbarView-row {
