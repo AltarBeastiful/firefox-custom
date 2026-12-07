@@ -2,6 +2,36 @@
 // being autocompleted (or selected) in place of the search engine icon.
 
 try {
+  const { PlacesUtils } = ChromeUtils.importESModule(
+    "resource://gre/modules/PlacesUtils.sys.mjs"
+  );
+
+  // A URL that redirects (gmail.com) has no icon of its own: Firefox saves it
+  // for the destination only. Follows the redirects recorded in history up to
+  // the first page that has one.
+  const iconPage = async url => {
+    const db = await PlacesUtils.promiseDBConnection();
+    let page = url;
+    for (let hop = 0; page && hop < 6; hop++) {
+      if (await PlacesUtils.favicons.getFaviconForPage(Services.io.newURI(page))) {
+        return page;
+      }
+      // Visit types 5 and 6 are permanent and temporary redirects.
+      const rows = await db.executeCached(
+        `SELECT t.url FROM moz_places s
+         JOIN moz_historyvisits sv ON sv.place_id = s.id
+         JOIN moz_historyvisits tv ON tv.from_visit = sv.id
+         JOIN moz_places t ON t.id = tv.place_id
+         WHERE s.url_hash = hash(:page) AND s.url = :page
+           AND tv.visit_type IN (5, 6)
+         ORDER BY tv.visit_date DESC LIMIT 1`,
+        { page }
+      );
+      page = rows[0]?.getResultByName("url");
+    }
+    return url;
+  };
+
   const setUp = win => {
     const urlbar = win.gURLBar;
     const button = urlbar?.querySelector(".searchmode-switcher");
@@ -16,6 +46,14 @@ try {
     // focuses the urlbar again or a new result shows up.
     let shown = null;
     let pending = null;
+    // URL -> page to take its icon from, forgotten when the urlbar is focused.
+    const iconPages = new Map();
+
+    // moz-button draws its icon with `content: var(--button-icon-content)`.
+    const draw = url => button.style.setProperty(
+      "--button-icon-content",
+      `url("page-icon:${url.replace(/["\\\n\r]/g, encodeURIComponent)}")`
+    );
 
     const update = () => {
       const view = urlbar.view;
@@ -36,11 +74,16 @@ try {
       shown = null;
       if (/^https?:/.test(url)) {
         shown = url;
-        // moz-button draws its icon with `content: var(--button-icon-content)`.
-        button.style.setProperty(
-          "--button-icon-content",
-          `url("page-icon:${url.replace(/["\\\n\r]/g, encodeURIComponent)}")`
-        );
+        draw(iconPages.get(url) ?? url);
+        if (!iconPages.has(url)) {
+          iconPages.set(url, url);
+          iconPage(url).then(page => {
+            iconPages.set(url, page);
+            if (shown == url) {
+              draw(page);
+            }
+          }, Components.utils.reportError);
+        }
       } else {
         button.style.removeProperty("--button-icon-content");
       }
@@ -53,6 +96,7 @@ try {
     }, true);
     urlbar.inputField.addEventListener("focus", () => {
       pending = null;
+      iconPages.clear();
       update();
     });
     urlbar.view.panel.addEventListener("mouseup", e => {

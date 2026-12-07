@@ -8,6 +8,7 @@ clean-new-tab = true
 pinned-tab-width = true
 context-menus = true
 address-bar-favicon = true
+dark-favicon = true
 urlbar-tweaks = true
 tab-sound-indicator = true
 hide-autoplay-icon = true

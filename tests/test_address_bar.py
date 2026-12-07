@@ -45,6 +45,11 @@ class AddressBarTests(AddressBarBase):
         for needle in ('"pageproxystate"', 'e.key == "Enter"', '"mouseup"', '"focus"'):
             self.assertIn(needle, self.cfg)
 
+    def test_favicon_of_a_redirecting_url_comes_from_its_destination(self):
+        self.install(**{"address-bar-favicon": True})
+        for needle in ("getFaviconForPage", "moz_historyvisits", "visit_type IN (5, 6)"):
+            self.assertIn(needle, self.cfg)
+
     def test_urlbar_tweaks_install_only_prefs(self):
         result = self.install(**{"urlbar-tweaks": True})
         self.assertEqual(0, result.returncode, result.stderr)
@@ -91,6 +96,15 @@ class AddressBarTests(AddressBarBase):
         js = self.sandbox.write("check/mozilla.js", self.cfg)
         check = subprocess.run([node, "--check", str(js)], capture_output=True, text=True)
         self.assertEqual(0, check.returncode, check.stderr)
+
+
+class DarkFaviconTests(AddressBarBase):
+    def test_only_the_dark_twin_of_the_declared_icon_is_saved(self):
+        result = self.install(**{"dark-favicon": True})
+        self.assertEqual(0, result.returncode, result.stderr)
+        for needle in ("LinkHandlerParent", '"Link:LoadingIcon"', "-dark(",
+                       "expireFaviconsForPage", "data.canStoreIcon = true"):
+            self.assertIn(needle, self.cfg)
 
 
 class SiteShortcutsTests(AddressBarBase):

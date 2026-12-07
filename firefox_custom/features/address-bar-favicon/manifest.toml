@@ -1,6 +1,6 @@
 id = "address-bar-favicon"
 title = "Address bar favicon"
-description = "While typing, the address bar shows the favicon of the site being autocompleted in place of the search engine icon, and the search engine selector appears as a plain icon without a pill."
+description = "While typing, the address bar shows the favicon of the site being autocompleted (following the redirects in history, as for gmail.com) in place of the search engine icon, and the search engine selector appears as a plain icon without a pill."
 category = "address bar"
 platforms = ["linux", "windows", "macos"]
 root = true

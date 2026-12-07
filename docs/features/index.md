@@ -7,8 +7,9 @@ Every feature is a folder with a manifest; this catalogue is generated from them
 ## address bar
 
 - [Address bar and autofill tweaks](urlbar-tweaks.md): Adaptive history autofill on, search suggestions no longer shown first, and no trending searches, as in Chrome.
-- [Address bar favicon](address-bar-favicon.md): While typing, the address bar shows the favicon of the site being autocompleted in place of the search engine icon, and the search engine selector appears as a plain icon without a pill.
+- [Address bar favicon](address-bar-favicon.md): While typing, the address bar shows the favicon of the site being autocompleted (following the redirects in history, as for gmail.com) in place of the search engine icon, and the search engine selector appears as a plain icon without a pill.
 - [Address bar highlights](urlbar-results-style.md): The selected suggestion in the address bar dropdown is a soft grey pill with a thin blue bar on its left, and selected text in the address bar is a muted dark blue, as in Chrome, instead of the system accent color.
+- [Dark favicons everywhere](dark-favicon.md): When a site swaps in a "-dark" favicon from a script (GitHub), the address bar, bookmarks and history show it too, not only the tab.
 - [Site shortcuts](site-shortcuts.md): Search engines whose URL has no %s act as shortcuts: type the keyword and press Enter to open the site, as in Chrome. Add them in Settings > Search.
 
 ## colors
