@@ -1,0 +1,43 @@
+{
+  "manifest_version": 2,
+  "name": "Black Tabs Charcoal",
+  "version": "1.0",
+  "description": "Black tab strip with a charcoal toolbar and bookmarks bar, in the style of a dark Chrome theme.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "black-tabs-charcoal@altarbeastiful"
+    }
+  },
+  "theme": {
+    "colors": {
+      "frame": "#000000",
+      "frame_inactive": "#000000",
+      "tab_background_text": "#dddddd",
+      "tab_selected": "#353535",
+      "tab_text": "#ffffff",
+      "tab_line": "#353535",
+      "toolbar": "#353535",
+      "toolbar_text": "#ffffff",
+      "toolbar_field": "#202125",
+      "toolbar_field_text": "#ffffff",
+      "toolbar_field_border": "#202125",
+      "toolbar_field_focus": "#202125",
+      "toolbar_field_border_focus": "#8ab4f8",
+      "toolbar_top_separator": "#000000",
+      "toolbar_bottom_separator": "#000000",
+      "bookmark_text": "#ffffff",
+      "icons": "#ffffff",
+      "button_background_hover": "#4a4a4a",
+      "button_background_active": "#5a5a5a",
+      "popup": "#202125",
+      "popup_text": "#ffffff",
+      "popup_border": "#000000",
+      "popup_highlight": "#8ab4f8",
+      "popup_highlight_text": "#000000",
+      "sidebar": "#202125",
+      "sidebar_text": "#ffffff",
+      "ntp_background": "#353535",
+      "ntp_text": "#ffffff"
+    }
+  }
+}
