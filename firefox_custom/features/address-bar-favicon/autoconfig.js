@@ -1,5 +1,6 @@
 // Chrome-like address bar icon: while typing, show the favicon of the website
-// being autocompleted (or selected) in place of the search engine icon.
+// being autocompleted (or selected) in place of the search engine icon. The
+// result rows of redirecting URLs get their destination's favicon too.
 
 try {
   const { PlacesUtils } = ChromeUtils.importESModule(
@@ -55,7 +56,43 @@ try {
       `url("page-icon:${url.replace(/["\\\n\r]/g, encodeURIComponent)}")`
     );
 
+    // The page to take the icon of `url` from, as far as known: `url` itself
+    // until the lookup ends, which then redraws.
+    const pageFor = url => {
+      if (!iconPages.has(url)) {
+        iconPages.set(url, url);
+        iconPage(url).then(page => {
+          iconPages.set(url, page);
+          if (shown == url) {
+            draw(page);
+          }
+          paintRows();
+        }, Components.utils.reportError);
+      }
+      return iconPages.get(url);
+    };
+
+    const paintRows = () => {
+      const view = urlbar.view;
+      for (const row of view.panel.querySelectorAll(".urlbarView-row")) {
+        const url = view.getResultFromElement(row)?.payload.url;
+        const icon = row.querySelector(".urlbarView-favicon");
+        if (!icon || !/^https?:/.test(url)) {
+          continue;
+        }
+        const page = pageFor(url);
+        // Only site icons are replaced, not "switch to tab" and the like. The
+        // observer sees "src", so an unchanged one must not be set again.
+        const src = icon.getAttribute("src");
+        if (page != url && src != `page-icon:${page}` &&
+            /^page-icon:|defaultFavicon/.test(src)) {
+          icon.setAttribute("src", `page-icon:${page}`);
+        }
+      }
+    };
+
     const update = () => {
+      paintRows();
       const view = urlbar.view;
       let result = null;
       if (view.isOpen && !urlbar.searchMode) {
@@ -74,16 +111,7 @@ try {
       shown = null;
       if (/^https?:/.test(url)) {
         shown = url;
-        draw(iconPages.get(url) ?? url);
-        if (!iconPages.has(url)) {
-          iconPages.set(url, url);
-          iconPage(url).then(page => {
-            iconPages.set(url, page);
-            if (shown == url) {
-              draw(page);
-            }
-          }, Components.utils.reportError);
-        }
+        draw(pageFor(url));
       } else {
         button.style.removeProperty("--button-icon-content");
       }

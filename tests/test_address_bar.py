@@ -47,7 +47,8 @@ class AddressBarTests(AddressBarBase):
 
     def test_favicon_of_a_redirecting_url_comes_from_its_destination(self):
         self.install(**{"address-bar-favicon": True})
-        for needle in ("getFaviconForPage", "moz_historyvisits", "visit_type IN (5, 6)"):
+        for needle in ("getFaviconForPage", "moz_historyvisits", "visit_type IN (5, 6)",
+                       ".urlbarView-favicon"):
             self.assertIn(needle, self.cfg)
 
     def test_urlbar_tweaks_install_only_prefs(self):
