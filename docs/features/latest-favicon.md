@@ -2,7 +2,7 @@
 
 # Save the latest favicon
 
-The address bar, bookmarks and history show the last favicon a page set, as in Chrome, so a dark-theme icon swapped in by a script (GitHub) appears there too, not only on the tab.
+The address bar, bookmarks and history show the last favicon a page set, as in Chrome, so a dark-theme icon swapped in by a script (GitHub) appears there too, not only on the tab. Icons a page draws itself, such as unread counters, are not saved.
 
 - Id: `latest-favicon`
 - Category: address bar
@@ -10,3 +10,11 @@ The address bar, bookmarks and history show the last favicon a page set, as in C
 - Root: yes. Needs the root layer (autoconfig, installed with elevated rights).
 - Enabled by default: yes
 - Tested Firefox versions: 161.0
+
+## Screenshots
+
+Screenshots are optional for this feature (it has no stylesheet).
+
+| Chrome | Firefox default | Firefox customized |
+| --- | --- | --- |
+| ![Chrome](../screenshots/latest-favicon/chrome.png) | ![Firefox default](../screenshots/latest-favicon/firefox-default.png) | ![Firefox customized](../screenshots/latest-favicon/firefox-customized.png) |

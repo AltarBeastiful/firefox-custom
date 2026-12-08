@@ -11,7 +11,7 @@ No hand-editing of `userChrome.css` or `user.js`.
 - **Chrome tabs:** narrow pinned tabs with a centred icon, and tabs that shrink like Chrome's.
 - **Ctrl+W twice** to close a pinned tab, with a toast, so no more lost pins.
 - **Chrome context menus:** same order, sizes and shortcut hints, plus Translate Page.
-- **Address bar that behaves:** site favicon while you type, history autofill, no trending searches.
+- **Address bar that behaves:** site favicon while you type (also for redirecting URLs, and the dark-theme variant a site swaps in), history autofill, no trending searches.
 - **Silent Alt key:** tapping Alt no longer steals focus to the menu bar.
 - **Tab sound icon** like Chrome's, and no blocked-autoplay clutter.
 - **Clean new tab:** no top sites, stories or widgets.

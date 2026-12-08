@@ -7,9 +7,9 @@ Every feature is a folder with a manifest; this catalogue is generated from them
 ## address bar
 
 - [Address bar and autofill tweaks](urlbar-tweaks.md): Adaptive history autofill on, search suggestions no longer shown first, and no trending searches, as in Chrome.
-- [Address bar favicon](address-bar-favicon.md): While typing, the address bar shows the favicon of the site being autocompleted (following the redirects in history, as for gmail.com) in place of the search engine icon, the result rows of redirecting URLs get that favicon too, and the search engine selector appears as a plain icon without a pill.
+- [Address bar favicon](address-bar-favicon.md): While typing, the address bar shows the favicon of the site being autocompleted (following the redirects in history, as for gmail.com) in place of the search engine icon, the result rows of redirecting URLs get that favicon too, and the search engine selector appears as a plain icon without a pill. A redirecting URL gets its icon once it has been visited.
 - [Address bar highlights](urlbar-results-style.md): The selected suggestion in the address bar dropdown is a soft grey pill with a thin blue bar on its left, and selected text in the address bar is a muted dark blue, as in Chrome, instead of the system accent color.
-- [Save the latest favicon](latest-favicon.md): The address bar, bookmarks and history show the last favicon a page set, as in Chrome, so a dark-theme icon swapped in by a script (GitHub) appears there too, not only on the tab.
+- [Save the latest favicon](latest-favicon.md): The address bar, bookmarks and history show the last favicon a page set, as in Chrome, so a dark-theme icon swapped in by a script (GitHub) appears there too, not only on the tab. Icons a page draws itself, such as unread counters, are not saved.
 - [Site shortcuts](site-shortcuts.md): Search engines whose URL has no %s act as shortcuts: type the keyword and press Enter to open the site, as in Chrome. Add them in Settings > Search.
 
 ## colors

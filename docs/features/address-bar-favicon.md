@@ -2,7 +2,7 @@
 
 # Address bar favicon
 
-While typing, the address bar shows the favicon of the site being autocompleted (following the redirects in history, as for gmail.com) in place of the search engine icon, the result rows of redirecting URLs get that favicon too, and the search engine selector appears as a plain icon without a pill.
+While typing, the address bar shows the favicon of the site being autocompleted (following the redirects in history, as for gmail.com) in place of the search engine icon, the result rows of redirecting URLs get that favicon too, and the search engine selector appears as a plain icon without a pill. A redirecting URL gets its icon once it has been visited.
 
 - Id: `address-bar-favicon`
 - Category: address bar

@@ -63,7 +63,7 @@ def page(feature) -> str:
     if visual or have:
         lines += ["## Screenshots", "",
                   "A Chrome, Firefox default and Firefox customized trio is required for visual features."
-                  if visual else "Screenshots are optional for this feature (it changes preferences, not looks).", "",
+                  if visual else "Screenshots are optional for this feature (it has no stylesheet).", "",
                   "| " + " | ".join(label for _, label in SHOTS) + " |",
                   "| " + " | ".join("---" for _ in SHOTS) + " |",
                   "| " + " | ".join(shot_cell(m['id'], key, label) for key, label in SHOTS) + " |", ""]

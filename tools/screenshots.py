@@ -2,7 +2,9 @@
 
 Runs a real Firefox in a virtual X display (Xvfb), once with a stock profile and once with the
 Chrome-parity preset installed, drives it over Marionette and grabs the screen with ffmpeg.
-Nothing touches your real profile. Needs: firefox, Xvfb, ffmpeg, Python 3.11+.
+Firefox is run from a private copy of its install directory, so that an autoconfig already
+installed on this machine does not leak into the stock shots. Nothing touches your real
+profile or install. Needs: firefox, Xvfb, ffmpeg, xdotool, Python 3.11+.
 
     python3 tools/screenshots.py            # all shots into docs/screenshots/<feature>/
     python3 tools/screenshots.py tabs       # only shots whose name matches
@@ -24,6 +26,7 @@ OUT = ROOT / "docs" / "screenshots"
 DISPLAY = ":97"
 SIZE = (960, 520)
 PORT = 2828
+FIREFOX_DIR = Path(os.environ.get("FIREFOX_INSTALL_DIR", "/usr/lib/firefox"))
 
 
 class Marionette:
@@ -73,14 +76,23 @@ class Site(http.server.SimpleHTTPRequestHandler):
 
     def do_GET(self):
         name = self.path.strip("/").split("?")[0] or "index"
+        if name == "go":  # a URL that redirects, as gmail.com does
+            self.send_response(301)
+            self.send_header("Location", "/mail")
+            self.end_headers()
+            return
         if name.endswith(".svg"):
-            colour = {"docs": "#1a73e8", "news": "#d93025", "video": "#188038", "mail": "#f9ab00"}.get(name[:-4], "#888")
+            colour = {"docs": "#1a73e8", "news": "#d93025", "video": "#188038", "mail": "#f9ab00",
+                      "code": "#111111", "code-dark": "#ffffff"}.get(name[:-4], "#888")
             body = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="8" fill="{colour}"/></svg>'.encode()
             ctype = "image/svg+xml"
         else:
             audio = '<audio autoplay loop src="/tone.wav"></audio>' if name == "video" else ""
             body = (f'<!doctype html><title>{name.capitalize()} example</title><link rel="icon" href="/{name}.svg">'
                     f'<body style="font:20px sans-serif;padding:2em;background:#fff;color:#222">{name.capitalize()} example{audio}').encode()
+            if name == "code":  # swaps in its dark-theme icon after load, as GitHub does
+                body += (b'<script>onload = () => setTimeout(() => '
+                         b'document.querySelector("link").href = "/code-dark.svg", 500)</script>')
             ctype = "text/html"
         if name == "tone.wav":
             import math, struct
@@ -101,7 +113,15 @@ def grab(path: Path):
                     "-i", DISPLAY, "-frames:v", "1", str(path)], check=True)
 
 
-def make_profile(tmp: Path, customized: bool) -> Path:
+def copy_firefox(tmp: Path) -> Path:
+    install = tmp / "firefox"
+    shutil.copytree(FIREFOX_DIR, install)
+    for name in ("mozilla.cfg", "defaults/pref/autoconfig.js"):
+        (install / name).unlink(missing_ok=True)
+    return install
+
+
+def make_profile(tmp: Path, customized: bool, install: Path) -> Path:
     profile = tmp / ("custom" if customized else "default")
     profile.mkdir()
     (profile / "user.js").write_text(
@@ -117,7 +137,7 @@ def make_profile(tmp: Path, customized: bool) -> Path:
         env = dict(os.environ, HOME=str(tmp / "home"), XDG_DATA_HOME=str(tmp / "home/share"),
                    XDG_CONFIG_HOME=str(tmp / "home/config"), FIREFOX_CUSTOM_DATA_DIR=str(tmp / "data"))
         subprocess.run([sys.executable, "-m", "firefox_custom", "install", "--config", str(tmp / "config.toml"),
-                        "--profile", str(profile), "--no-autoconfig", "--allow-running"],
+                        "--profile", str(profile), "--install-dir", str(install), "--allow-running"],
                        cwd=ROOT, env=env, check=True, capture_output=True)
     return profile
 
@@ -126,10 +146,11 @@ def run_variant(customized: bool, wanted):
     tag = "firefox-customized" if customized else "firefox-default"
     with tempfile.TemporaryDirectory() as t:
         tmp = Path(t)
-        profile = make_profile(tmp, customized)
+        install = copy_firefox(tmp)
+        profile = make_profile(tmp, customized, install)
         env = dict(os.environ, DISPLAY=DISPLAY, HOME=str(tmp / "ffhome"), MOZ_ENABLE_WAYLAND="0", MOZ_REMOTE_ALLOW_SYSTEM_ACCESS="1", GDK_BACKEND="x11")
         (tmp / "ffhome").mkdir()
-        ff = subprocess.Popen(["firefox", "-no-remote", "-marionette", "-profile", str(profile), "about:blank"],
+        ff = subprocess.Popen([str(install / "firefox"), "-no-remote", "-marionette", "-profile", str(profile), "about:blank"],
                               env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
             m = Marionette(PORT)
@@ -192,16 +213,31 @@ def shot_newtab(m, base, grab_to):
     grab_to("clean-new-tab")
 
 
-def shot_urlbar(m, base, grab_to):
-    open_tabs(m, base, ["docs", "news", "video", "mail"])
-    m.chrome("gBrowser.selectedTab = gBrowser.addTab('about:blank', {triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal()}); return 1")
-    time.sleep(1)
+def type_address(text):
     env = dict(os.environ, DISPLAY=DISPLAY)
     subprocess.run(["xdotool", "key", "ctrl+l"], env=env, check=True)
-    subprocess.run(["xdotool", "type", "--delay", "120", "127.0.0.1:%d/ne" % SITE_PORT], env=env, check=True)
+    subprocess.run(["xdotool", "type", "--delay", "120", text], env=env, check=True)
     time.sleep(2.5)
-    grab_to("address-bar-favicon")
-    subprocess.run(["xdotool", "key", "Escape", "Escape"], env=env, check=True)
+
+
+def shot_after_visit(m, base, grab_to, page, feature):
+    """Visit a page, close it, then type its address in a new tab."""
+    open_tabs(m, base, [page])
+    time.sleep(3)
+    open_tabs(m, base, ["docs"])
+    m.chrome("gBrowser.selectedTab = gBrowser.addTab('about:blank', {triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal()}); return 1")
+    time.sleep(1)
+    type_address("127.0.0.1:%d/%s" % (SITE_PORT, page))
+    grab_to(feature)
+    subprocess.run(["xdotool", "key", "Escape", "Escape"], env=dict(os.environ, DISPLAY=DISPLAY), check=True)
+
+
+def shot_redirect(m, base, grab_to):
+    shot_after_visit(m, base, grab_to, "go", "address-bar-favicon")
+
+
+def shot_swap(m, base, grab_to):
+    shot_after_visit(m, base, grab_to, "code", "latest-favicon")
 
 
 def run_chrome(wanted):
@@ -210,11 +246,12 @@ def run_chrome(wanted):
         return
     env = dict(os.environ, DISPLAY=DISPLAY)
     base = "http://127.0.0.1:%d" % SITE_PORT
-    for name, feature in (("context", "context-menus"), ("urlbar", "address-bar-favicon"), ("tabs", "pinned-tab-width")):
+    for name, feature in (("context", "context-menus"), ("redirect", "address-bar-favicon"), ("swap", "latest-favicon"),
+                          ("tabs", "pinned-tab-width")):
         if wanted and not any(w in name for w in wanted):
             continue
         with tempfile.TemporaryDirectory() as t:
-            urls = [f"{base}/docs"] if name == "context" else [f"{base}/docs", f"{base}/mail", f"{base}/news", f"{base}/index"] if name == "tabs" else [f"{base}/{p}" for p in ("docs", "news", "video", "mail")]
+            urls = [f"{base}/docs"] if name == "context" else [f"{base}/docs", f"{base}/mail", f"{base}/news", f"{base}/index"] if name == "tabs" else [f"{base}/{'go' if name == 'redirect' else 'code'}"]
             chrome = subprocess.Popen(["google-chrome", f"--user-data-dir={t}", "--no-first-run", "--no-default-browser-check",
                                        "--ozone-platform=x11", "--force-dark-mode", "--window-position=0,0",
                                        f"--window-size={SIZE[0]},{SIZE[1]}", "--disable-features=Translate", *urls],
@@ -235,7 +272,8 @@ def run_chrome(wanted):
                 else:
                     subprocess.run(["xdotool", "key", "ctrl+t"], env=env, check=True)
                     time.sleep(1)
-                    subprocess.run(["xdotool", "type", "--delay", "120", "127.0.0.1:%d/ne" % SITE_PORT], env=env, check=True)
+                    page = "go" if name == "redirect" else "code"
+                    subprocess.run(["xdotool", "type", "--delay", "120", "127.0.0.1:%d/%s" % (SITE_PORT, page)], env=env, check=True)
                 time.sleep(2.5)
                 grab(OUT / feature / "chrome.png")
             finally:
@@ -243,7 +281,7 @@ def run_chrome(wanted):
                 chrome.wait(timeout=20)
 
 
-SHOTS = {"tabs": shot_tabs, "context": shot_context, "urlbar": shot_urlbar}
+SHOTS = {"tabs": shot_tabs, "context": shot_context, "redirect": shot_redirect, "swap": shot_swap}
 SITE_PORT = 0
 
 
