@@ -6,14 +6,14 @@ Chrome-style tabs, context menus, address bar and shortcuts, applied to your
 Firefox profile as small, reversible features you can turn on or off one by one.
 No hand-editing of `userChrome.css` or `user.js`.
 
-## Chrome parity, one line each
+## Chrome parity
 
-- **Chrome tabs:** narrow pinned tabs with a centred icon, and tabs that shrink like Chrome's.
-- **Ctrl+W twice** to close a pinned tab, with a toast, so no more lost pins.
+- **Tabs:** narrow tabs when the tab bar is crowded to avoid lateral scroll.
+- **Ctrl+W twice** to close a pinned tab for easier removal.
 - **Chrome context menus:** same order, sizes and shortcut hints, plus Translate Page.
-- **Address bar that behaves:** site favicon while you type (also for redirecting URLs, and the dark-theme variant a site swaps in), history autofill, no trending searches.
+- **Address bar behavior:** site favicon while you type, latest favicon always saved, history autofill, no trending searches.
 - **Silent Alt key:** tapping Alt no longer steals focus to the menu bar.
-- **Tab sound icon** like Chrome's, and no blocked-autoplay clutter.
+- **Tab sound icon** like Chrome instead of a mute button, and no blocked-autoplay clutter.
 - **Clean new tab:** no top sites, stories or widgets.
 - **Pick up where you left off** and **install sites as apps**.
 - **Chrome-like colors:** lighter dark shades on Linux/Wayland.
@@ -60,15 +60,15 @@ firefox-custom uninstall              # removes everything and restores your fil
 Useful flags: `--profile <name|path>`, `--all-profiles`, `--no-autoconfig`.
 Re-running the same config changes nothing, and no profile is ever created.
 
-## What it touches
+## Where it's installed
 
 - **Your profile only, by default.** Preferences go in a marked block of `user.js`
   (your own prefs are never edited), styles in `userChrome.css`, shortcuts in
   `customKeys.json`. Every changed file is backed up first.
 - **Root, only when you allow it.** Features marked `root = true` add an autoconfig
   script to Firefox's install folder; `sudo` is used for that step alone, and only if the
-  folder is not writable. Pass `--no-autoconfig` to skip it. Snap Firefox does not
-  support autoconfig.
+  folder is not writable. Pass `--no-autoconfig` to skip it. **Snap Firefox does not
+  support autoconfig**.
 - **Uninstall** restores replaced files exactly. Shared files (autoconfig, the ICC
   profile) stay while another profile still uses them.
 - **Firefox versions.** Each feature lists the versions it was tested on
