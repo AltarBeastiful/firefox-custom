@@ -99,12 +99,12 @@ class AddressBarTests(AddressBarBase):
         self.assertEqual(0, check.returncode, check.stderr)
 
 
-class DarkFaviconTests(AddressBarBase):
-    def test_only_the_dark_twin_of_the_declared_icon_is_saved(self):
-        result = self.install(**{"dark-favicon": True})
+class LatestFaviconTests(AddressBarBase):
+    def test_late_web_icons_are_saved_but_not_drawn_ones(self):
+        result = self.install(**{"latest-favicon": True})
         self.assertEqual(0, result.returncode, result.stderr)
-        for needle in ("LinkHandlerParent", '"Link:LoadingIcon"', "-dark(",
-                       "expireFaviconsForPage", "data.canStoreIcon = true"):
+        for needle in ("LinkHandlerParent", "/^https?:/.test(data.originalURL)",
+                       "noStoreIcon", "expireFaviconsForPage", "data.canStoreIcon = true"):
             self.assertIn(needle, self.cfg)
 
 

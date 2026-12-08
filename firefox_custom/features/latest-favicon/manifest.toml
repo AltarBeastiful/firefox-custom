@@ -1,0 +1,10 @@
+id = "latest-favicon"
+title = "Save the latest favicon"
+description = "The address bar, bookmarks and history show the last favicon a page set, as in Chrome, so a dark-theme icon swapped in by a script (GitHub) appears there too, not only on the tab."
+category = "address bar"
+platforms = ["linux", "windows", "macos"]
+root = true
+default = true
+tested_versions = ["161.0"]
+requires = []
+conflicts = []

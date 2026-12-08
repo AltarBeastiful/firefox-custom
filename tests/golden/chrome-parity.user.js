@@ -15,7 +15,7 @@ user_pref("browser.newtabpage.activity-stream.widgets.sportsWidget.enabled", fal
 user_pref("browser.tabs.tabMinWidth", 50);
 // feature: context-menus
 // feature: address-bar-favicon
-// feature: dark-favicon
+// feature: latest-favicon
 // feature: urlbar-tweaks
 user_pref("browser.urlbar.autoFill.adaptiveHistory.enabled", true);
 user_pref("browser.urlbar.showSearchSuggestionsFirst", false);
