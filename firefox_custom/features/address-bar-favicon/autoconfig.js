@@ -8,29 +8,56 @@ try {
   );
 
   // A URL that redirects (gmail.com) has no icon of its own: Firefox saves it
-  // for the destination only. Follows the redirects recorded in history up to
-  // the first page that has one.
+  // for the destination only. Follows the redirects recorded in history, then
+  // takes the icon the destination saved last, so that it matches what the
+  // destination itself shows (see latest-favicon).
   const iconPage = async url => {
     const db = await PlacesUtils.promiseDBConnection();
+    const hasIcon = page =>
+      PlacesUtils.favicons.getFaviconForPage(Services.io.newURI(page));
     let page = url;
-    for (let hop = 0; page && hop < 6; hop++) {
-      if (await PlacesUtils.favicons.getFaviconForPage(Services.io.newURI(page))) {
-        return page;
+    for (let hop = 0; hop < 6; hop++) {
+      if (await hasIcon(page)) {
+        if (page == url) {
+          return url;
+        }
+        break;
       }
-      // Visit types 5 and 6 are permanent and temporary redirects.
+      // Where the latest visit redirected (types 5 and 6). Older ones are not
+      // followed: a page that once sent to a sign-in form may load since.
       const rows = await db.executeCached(
-        `SELECT t.url FROM moz_places s
-         JOIN moz_historyvisits sv ON sv.place_id = s.id
-         JOIN moz_historyvisits tv ON tv.from_visit = sv.id
+        `SELECT t.url FROM moz_historyvisits tv
          JOIN moz_places t ON t.id = tv.place_id
-         WHERE s.url_hash = hash(:page) AND s.url = :page
-           AND tv.visit_type IN (5, 6)
-         ORDER BY tv.visit_date DESC LIMIT 1`,
+         WHERE tv.visit_type IN (5, 6) AND tv.from_visit = (
+           SELECT v.id FROM moz_places s
+           JOIN moz_historyvisits v ON v.place_id = s.id
+           WHERE s.url_hash = hash(:page) AND s.url = :page
+           ORDER BY v.visit_date DESC LIMIT 1)
+         LIMIT 1`,
         { page }
       );
-      page = rows[0]?.getResultByName("url");
+      if (!rows.length) {
+        break;
+      }
+      page = rows[0].getResultByName("url");
     }
-    return url;
+    // A page that moves to "#..." addresses once loaded (Gmail) saves its later
+    // icons there: the most recently visited of them all wins.
+    const rows = await db.executeCached(
+      `SELECT p.url FROM moz_places d
+       JOIN moz_places p ON p.origin_id = d.origin_id
+       WHERE d.url_hash = hash(:page) AND d.url = :page
+         AND (p.url = :page OR p.url BETWEEN :page || '#' AND :page || '$')
+       ORDER BY p.last_visit_date DESC LIMIT 5`,
+      { page }
+    );
+    for (const row of rows) {
+      const candidate = row.getResultByName("url");
+      if (await hasIcon(candidate)) {
+        return candidate;
+      }
+    }
+    return (await hasIcon(page)) ? page : url;
   };
 
   const setUp = win => {

@@ -48,6 +48,7 @@ class AddressBarTests(AddressBarBase):
     def test_favicon_of_a_redirecting_url_comes_from_its_destination(self):
         self.install(**{"address-bar-favicon": True})
         for needle in ("getFaviconForPage", "moz_historyvisits", "visit_type IN (5, 6)",
+                       "ORDER BY v.visit_date DESC", "origin_id",
                        ".urlbarView-favicon"):
             self.assertIn(needle, self.cfg)
 
@@ -104,7 +105,8 @@ class LatestFaviconTests(AddressBarBase):
         result = self.install(**{"latest-favicon": True})
         self.assertEqual(0, result.returncode, result.stderr)
         for needle in ("LinkHandlerParent", "/^https?:/.test(data.originalURL)",
-                       "noStoreIcon", "expireFaviconsForPage", "data.canStoreIcon = true"):
+                       "noStoreIcon", "expireFaviconsForPage", "setFaviconForPage",
+                       "browser.mIconURL", 'setRef("")'):
             self.assertIn(needle, self.cfg)
 
 
