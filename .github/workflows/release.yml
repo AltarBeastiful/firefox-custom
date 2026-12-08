@@ -1,20 +1,19 @@
 name: Release
 
-# Every push to main that passes the tests publishes a release whose assets
-# have fixed names, so these URLs always point at the newest version:
-#   https://github.com/<owner>/firefox-custom/releases/latest/download/firefox-custom.tar.gz
-#   https://github.com/<owner>/firefox-custom/releases/latest/download/firefox-custom.zip
-# The tag is v<VERSION>.<run number>; bump the VERSION file for a new major.minor.
+# Pushes to main only run the tests. To release, start this workflow by hand with
+# a version number: it tags v<version>, creates the GitHub release and publishes
+# to PyPI.
+#   gh workflow run release.yml -f version=0.2.0
 
 on:
   push:
     branches: [main]
   workflow_dispatch:
     inputs:
-      publish_pypi:
-        description: "Also publish this build to PyPI (versions cannot be reused)"
-        type: boolean
-        default: false
+      version:
+        description: "Version to release, e.g. 0.2.0 (PyPI versions cannot be reused)"
+        type: string
+        required: true
 
 permissions:
   contents: write
@@ -38,13 +37,17 @@ jobs:
 
   release:
     needs: test
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Compute version
+      - name: Check version
         id: version
+        env:
+          VERSION: ${{ inputs.version }}
         run: |
-          echo "tag=v$(tr -d '[:space:]' < VERSION).${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::version must look like 0.2.0"; exit 1; }
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
       - uses: astral-sh/setup-uv@v5
       - name: Stamp version and build the package
         run: |
@@ -75,7 +78,6 @@ jobs:
 
   pypi:
     needs: release
-    if: github.event_name == 'workflow_dispatch' && inputs.publish_pypi
     runs-on: ubuntu-latest
     environment: pypi
     permissions:

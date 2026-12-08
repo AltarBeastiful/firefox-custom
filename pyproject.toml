@@ -34,4 +34,4 @@ path = "firefox_custom/__init__.py"
 packages = ["firefox_custom"]
 
 [tool.hatch.build.targets.sdist]
-include = ["firefox_custom", "docs", "tests", "README.md", "LICENSE", "VERSION", "pyproject.toml"]
+include = ["firefox_custom", "docs", "tests", "README.md", "LICENSE", "pyproject.toml"]
