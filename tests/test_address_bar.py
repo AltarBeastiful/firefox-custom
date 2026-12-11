@@ -136,3 +136,68 @@ class SiteShortcutsTests(AddressBarBase):
         self.install(**{"site-shortcuts": True})
         self.assertIn("moz-src:///toolkit/components/search/SearchService.sys.mjs", self.cfg)
         self.assertNotIn("Services.search", self.cfg.replace("There is no Services.search", ""))
+
+
+class LearnedTopResultTests(AddressBarBase):
+    def test_title_or_learned_input_completes_inline_as_the_top_result(self):
+        result = self.install(**{"learned-top-result": True})
+        self.assertEqual(0, result.returncode, result.stderr)
+        # A page picked for exactly the typed text, or a habit (many visits over
+        # several days) whose title starts with it, answers first ...
+        for needle in ("moz_inputhistory", "i.input = :input", "i.use_count >= :threshold",
+                       "title COLLATE NOCASE BETWEEN", "h.visit_count >= :visits", "COUNT(DISTINCT v.visit_date",
+                       "const THRESHOLD = 2;", "const MIN_CHARS = 3;", "const MIN_VISITS = 10;", "const MIN_DAYS = 3;",
+                       "manager.providers.unshift", "heuristic: true",
+                       "TAB_SWITCH", "getOpenTabUrls"):
+            self.assertIn(needle, self.cfg)
+        # ... completed inline with the title selected, as "title - domain" (no
+        # "Visit"), and recorded by Firefox itself as input history ...
+        for needle in ("autofill: {", "selectionStart: typed.length", 'type: "adaptive_url"',
+                       "adaptiveHistoryInput", "noVisitAction: true"):
+            self.assertIn(needle, self.cfg)
+        # ... not completing while the user deletes or pastes (allowAutofill), and
+        # honouring the blocks Firefox sets when completions are backspaced away ...
+        for needle in ("context.allowAutofill", "block_pages_until_ms", "block_until_ms"):
+            self.assertIn(needle, self.cfg)
+        # ... and nothing completes again after a deletion, until the field is
+        # emptied or left (Firefox's own domain autofill included) ...
+        for needle in ("stopCompletingAfterDeletion", "_maybeAutofillPlaceholder", "beforeinput",
+                       "field.selectionEnd == field.value.length",
+                       "!context.allowAutofill"):
+            self.assertIn(needle, self.cfg)
+        # ... with the address shown after the completed text in the field, as a
+        # display-only hint (the field text stays what Enter opens) ...
+        for needle in ("addAddressHint", "onQueryResults", "measureText", "pointerEvents", "#8ab4f8"):
+            self.assertIn(needle, self.cfg)
+        # ... except where Firefox autofill or a site shortcut already answers ...
+        for needle in ("autofillCompletes", '"SiteShortcuts"', "moz_origins"):
+            self.assertIn(needle, self.cfg)
+        # ... with the default search kept right below (Firefox drops its own) ...
+        for needle in ("getDefaultEngine", "suggestedIndex: 1", "RESULT_TYPE.SEARCH"):
+            self.assertIn(needle, self.cfg)
+        # ... and a switch to an open tab (not recorded by Firefox) is recorded here.
+        for needle in ("onEngagement", "addToInputHistory"):
+            self.assertIn(needle, self.cfg)
+
+    def test_threshold_option_is_substituted(self):
+        cfg = self.sandbox.write("config.toml", "[features]\nlearned-top-result = true\n[options.learned-top-result]\nthreshold = 3\n")
+        result = self.sandbox.run("install", "--config", str(cfg), "--profile", str(self.sandbox.profile),
+                                  "--install-dir", str(self.sandbox.install_dir))
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn("const THRESHOLD = 3;", self.cfg)
+
+    def test_script_is_valid_javascript(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node not available")
+        self.install(**{"learned-top-result": True})
+        js = self.sandbox.write("check/mozilla.js", self.cfg)
+        check = subprocess.run([node, "--check", str(js)], capture_output=True, text=True)
+        self.assertEqual(0, check.returncode, check.stderr)
+
+
+class UrlbarResultsStyleTests(AddressBarBase):
+    def test_rows_have_no_history_or_tab_badge(self):
+        self.install(**{"urlbar-results-style": True})
+        for needle in (".urlbarView-type-icon", "display: none", "mask-image: none"):
+            self.assertIn(needle, self.css)

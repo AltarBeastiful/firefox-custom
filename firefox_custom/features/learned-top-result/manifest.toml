@@ -1,0 +1,26 @@
+id = "learned-top-result"
+title = "Learned top result"
+description = "As in Chrome, the address bar completes the title of a page you visit (simple becomes Simplenote - app.simplenote.com) or a word you picked a page for, even when it is not the start of the address."
+category = "address bar"
+platforms = ["linux", "windows", "macos"]
+root = true
+default = true
+tested_versions = ["162.0"]
+requires = []
+conflicts = []
+
+[options.threshold]
+type = "number"
+default = 2
+
+[options.min_chars]
+type = "number"
+default = 3
+
+[options.min_visits]
+type = "number"
+default = 10
+
+[options.min_days]
+type = "number"
+default = 3

@@ -36,3 +36,14 @@
   background-color: #014b76 !important;
   color: #ffffff !important;
 }
+
+/* No history / open-tab / bookmark / pin badge on the row icon: Chrome draws
+   the plain page icon. The badge is a corner cut out of the favicon (mask)
+   plus a small icon drawn over it. */
+.urlbarView-row .urlbarView-type-icon {
+  display: none !important;
+}
+
+.urlbarView-row .urlbarView-favicon {
+  mask-image: none !important;
+}

@@ -34,7 +34,7 @@ class WizardCase(CliTestCase):
 
 class WizardTests(WizardCase):
     def test_accepting_every_default_installs_chrome_parity_and_writes_config(self):
-        r = self.wizard("", "", "", "")
+        r = self.wizard("", "", "", "", "", "", "", "")
         self.assertEqual(0, r.returncode, r.stderr)
         self.assert_golden(self.default / "user.js", "chrome-parity.user.js")
         self.assertFalse((self.work / "user.js").exists())
@@ -45,7 +45,7 @@ class WizardTests(WizardCase):
         self.assertEqual("larger", config["options"]["pinned-tab-width"]["width"])
 
     def test_features_are_grouped_by_category_with_descriptions(self):
-        r = self.wizard("", "", "", "")
+        r = self.wizard("", "", "", "", "", "", "", "")
         out = r.stdout
         self.assertIn("tabs", out)
         self.assertIn("address bar", out)
@@ -55,7 +55,7 @@ class WizardTests(WizardCase):
         self.assertRegex(out, r"\[ \][^\n]*azerty-tab-shortcuts")
 
     def test_rerunning_the_written_config_reproduces_the_result(self):
-        self.assertEqual(0, self.wizard("", "", "", "").returncode)
+        self.assertEqual(0, self.wizard("", "", "", "", "", "", "", "").returncode)
         first = (self.default / "user.js").read_text(encoding="utf-8")
         r = self.sandbox.run("install", "--config", str(self.config_path), "--firefox-dir", str(self.ff),
                              "--install-dir", str(self.sandbox.install_dir), "--profile", str(self.work))
@@ -63,7 +63,7 @@ class WizardTests(WizardCase):
         self.assertEqual(first, (self.work / "user.js").read_text(encoding="utf-8"))
 
     def test_toggling_features_by_id_or_number(self):
-        r = self.wizard("azerty-tab-shortcuts alt-no-menu", "", "", "")
+        r = self.wizard("azerty-tab-shortcuts alt-no-menu", "", "", "", "", "", "", "")
         self.assertEqual(0, r.returncode, r.stderr)
         features = self.written()["features"]
         self.assertTrue(features["azerty-tab-shortcuts"])
@@ -72,14 +72,14 @@ class WizardTests(WizardCase):
         self.assertNotIn("alt-no-menu", (self.default / "user.js").read_text(encoding="utf-8"))
 
     def test_unknown_feature_to_toggle_fails_without_changes(self):
-        r = self.wizard("nope", "", "", "")
+        r = self.wizard("nope", "", "", "", "", "", "", "")
         self.assertNotEqual(0, r.returncode)
         self.assertIn("nope", r.stderr)
         self.assertFalse((self.default / "user.js").exists())
         self.assertFalse(self.config_path.exists())
 
     def test_options_are_shown_and_can_be_changed(self):
-        r = self.wizard("", "large", "", "")
+        r = self.wizard("", "", "", "", "", "large", "", "")
         self.assertEqual(0, r.returncode, r.stderr)
         self.assertIn("width", r.stdout)
         self.assertIn("default, large, larger", r.stdout)
@@ -87,27 +87,27 @@ class WizardTests(WizardCase):
         self.assertIn("// option: width = large", (self.default / "user.js").read_text(encoding="utf-8"))
 
     def test_invalid_option_value_fails(self):
-        r = self.wizard("", "huge", "", "")
+        r = self.wizard("", "", "", "", "", "huge", "", "")
         self.assertNotEqual(0, r.returncode)
         self.assertIn("huge", r.stderr)
         self.assertFalse((self.default / "user.js").exists())
 
     def test_root_is_explained_and_applied_by_default(self):
-        r = self.wizard("", "", "", "")
+        r = self.wizard("", "", "", "", "", "", "", "")
         self.assertIn("root", r.stdout)
         self.assertRegex(r.stdout, r"(?i)autoconfig")
         self.assertTrue(self.written()["autoconfig"])
         self.assertTrue(self.cfg_file().exists())
 
     def test_declining_root_gives_a_profile_only_install(self):
-        r = self.wizard("", "", "n", "")
+        r = self.wizard("", "", "", "", "", "", "n", "")
         self.assertEqual(0, r.returncode, r.stderr)
         self.assertFalse(self.written()["autoconfig"])
         self.assertFalse(self.cfg_file().exists())
         self.assertTrue((self.default / "user.js").exists())
 
     def test_profile_list_is_offered_and_a_choice_is_honoured(self):
-        r = self.wizard("", "", "", "3")
+        r = self.wizard("", "", "", "", "", "", "", "3")
         self.assertEqual(0, r.returncode, r.stderr)
         self.assertIn("Firefox profiles:", r.stdout)
         self.assertTrue((self.work / "user.js").exists())
@@ -115,28 +115,28 @@ class WizardTests(WizardCase):
         self.assertEqual("work", self.written()["profile"])
 
     def test_profile_option_skips_the_profile_question(self):
-        r = self.wizard("", "", "", extra=("--profile", str(self.work)))
+        r = self.wizard("", "", "", "", "", "", "", extra=("--profile", str(self.work)))
         self.assertEqual(0, r.returncode, r.stderr)
         self.assertNotIn("Firefox profiles:", r.stdout)
         self.assertTrue((self.work / "user.js").exists())
 
     def test_config_can_be_written_to_a_chosen_path(self):
         target = self.sandbox.root / "mine" / "my.toml"
-        r = self.wizard("", "", "", "", extra=("--write-config", str(target)))
+        r = self.wizard("", "", "", "", "", "", "", "", extra=("--write-config", str(target)))
         self.assertEqual(0, r.returncode, r.stderr)
         self.assertTrue(target.exists())
         self.assertFalse(self.config_path.exists())
 
     def test_platform_specific_features_are_not_offered_elsewhere(self):
-        linux = self.wizard("", "", "", "")
+        linux = self.wizard("", "", "", "", "", "", "", "")
         self.assertIn("gamma22-colors", linux.stdout.split("Toggle")[0])
         self.sandbox.env["FIREFOX_CUSTOM_PLATFORM"] = "windows"
-        windows = self.wizard("", "", "", "", extra=("--no-autoconfig",))
+        windows = self.wizard("", "", "", "", "", "", "", "", extra=("--no-autoconfig",))
         self.assertNotIn("gamma22-colors", windows.stdout.split("Toggle")[0])
         self.assertNotIn("gamma22-colors", self.written()["features"])
 
     def test_extension_recommendations_come_with_links_and_chrome_mask_note(self):
-        out = self.wizard("", "", "", "").stdout
+        out = self.wizard("", "", "", "", "", "", "", "").stdout
         self.assertIn("https://addons.mozilla.org/firefox/addon/ublock-origin/", out)
         self.assertIn("Chrome equivalent", out)
         self.assertIn("Chrome Mask", out)

@@ -2,7 +2,7 @@
 
 # Address bar highlights
 
-The selected suggestion in the address bar dropdown is a soft grey pill with a thin blue bar on its left, and selected text in the address bar is a muted dark blue, as in Chrome, instead of the system accent color.
+The selected suggestion in the address bar dropdown is a soft grey pill with a thin blue bar on its left, rows have no history or tab badge on their icon, and selected text in the address bar is a muted dark blue, as in Chrome, instead of the system accent color.
 
 - Id: `urlbar-results-style`
 - Category: address bar
