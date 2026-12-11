@@ -139,18 +139,22 @@ class SiteShortcutsTests(AddressBarBase):
 
 
 class LearnedTopResultTests(AddressBarBase):
-    def test_title_or_learned_input_completes_inline_as_the_top_result(self):
+    def test_learned_input_or_habit_completes_inline_as_the_top_result(self):
         result = self.install(**{"learned-top-result": True})
         self.assertEqual(0, result.returncode, result.stderr)
-        # A page picked for exactly the typed text, or a habit (many visits over
-        # several days) whose title starts with it, answers first ...
-        for needle in ("moz_inputhistory", "i.input = :input", "i.use_count >= :threshold",
-                       "title COLLATE NOCASE BETWEEN", "h.visit_count >= :visits", "COUNT(DISTINCT v.visit_date",
-                       "const THRESHOLD = 2;", "const MIN_CHARS = 3;", "const MIN_VISITS = 10;", "const MIN_DAYS = 3;",
+        # The page the typed text most plausibly stands for answers first: from the
+        # texts typed before (exactly, or the start of a longer one) and from
+        # habits (visits over several days, title or host starting with the text),
+        # gathered from the profile, and decided by a pure function (tested on
+        # tests/matching/cases.json) ...
+        for needle in ("moz_inputhistory", "i.input BETWEEN :typed", "chooseCompletion",
+                       "title COLLATE NOCASE BETWEEN", "COUNT(DISTINCT v.visit_date",
+                       "o.host BETWEEN", "threshold: THRESHOLD", "const THRESHOLD = 2;",
+                       "minChars: 3", "minVisits: 10", "minDays: 3", "prefixPicks: 3", "ratio: 2",
                        "manager.providers.unshift", "heuristic: true",
                        "TAB_SWITCH", "getOpenTabUrls"):
             self.assertIn(needle, self.cfg)
-        # ... completed inline with the title selected, as "title - domain" (no
+        # ... completed inline with the text, selected, as "title - domain" (no
         # "Visit"), and recorded by Firefox itself as input history ...
         for needle in ("autofill: {", "selectionStart: typed.length", 'type: "adaptive_url"',
                        "adaptiveHistoryInput", "noVisitAction: true"):
@@ -169,9 +173,8 @@ class LearnedTopResultTests(AddressBarBase):
         # display-only hint (the field text stays what Enter opens) ...
         for needle in ("addAddressHint", "onQueryResults", "measureText", "pointerEvents", "#8ab4f8"):
             self.assertIn(needle, self.cfg)
-        # ... except where Firefox autofill or a site shortcut already answers ...
-        for needle in ("autofillCompletes", '"SiteShortcuts"', "moz_origins"):
-            self.assertIn(needle, self.cfg)
+        # ... site shortcuts come first ...
+        self.assertIn('"SiteShortcuts"', self.cfg)
         # ... with the default search kept right below (Firefox drops its own) ...
         for needle in ("getDefaultEngine", "suggestedIndex: 1", "RESULT_TYPE.SEARCH"):
             self.assertIn(needle, self.cfg)

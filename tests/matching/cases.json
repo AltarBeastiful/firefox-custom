@@ -1,0 +1,1015 @@
+{
+  "_doc": "Scenarios for chooseCompletion (firefox_custom/features/learned-top-result/autoconfig.js). 'pages' are reusable candidates; a case lists the pages it uses (name or [name, overrides]) and the expected answer: null (nothing completes, Firefox decides), or {url, reason, text}. Add a case for every false completion or missed completion that is reported.",
+  "cfg": {
+    "threshold": 2,
+    "minChars": 3,
+    "minCharsLearned": 2,
+    "minVisits": 10,
+    "minDays": 3,
+    "prefixPicks": 3,
+    "ratio": 2,
+    "exactRatio": 1.5,
+    "daysPerUse": 4,
+    "daysCap": 30,
+    "maxIdleDays": 365,
+    "maxTitle": 60
+  },
+  "pages": {
+    "music": {
+      "url": "https://music.youtube.com/",
+      "title": "YouTube Music",
+      "host": "music.youtube.com",
+      "root": true,
+      "visits": 120,
+      "days": 26,
+      "idleDays": 0,
+      "inputs": [
+        [
+          "music",
+          4.1
+        ]
+      ]
+    },
+    "muse": {
+      "url": "https://musescore.com/",
+      "title": "Musescore",
+      "host": "musescore.com",
+      "root": true,
+      "visits": 1,
+      "days": 1,
+      "idleDays": 40,
+      "inputs": [
+        [
+          "musescore",
+          1
+        ]
+      ]
+    },
+    "gmail": {
+      "url": "https://mail.google.com/mail/u/0/",
+      "title": "Inbox - Gmail",
+      "host": "mail.google.com",
+      "root": false,
+      "visits": 300,
+      "days": 90,
+      "idleDays": 0,
+      "inputs": [
+        [
+          "mail",
+          4
+        ]
+      ]
+    },
+    "proton": {
+      "url": "https://mail.proton.me/",
+      "title": "Proton Mail",
+      "host": "mail.proton.me",
+      "root": true,
+      "visits": 80,
+      "days": 40,
+      "idleDays": 0,
+      "inputs": [
+        [
+          "mailbox",
+          3.5
+        ]
+      ]
+    },
+    "amazon": {
+      "url": "https://www.amazon.fr/",
+      "title": "Amazon.fr",
+      "host": "www.amazon.fr",
+      "root": true,
+      "visits": 90,
+      "days": 30,
+      "idleDays": 1,
+      "inputs": []
+    },
+    "aliexpress": {
+      "url": "https://www.aliexpress.com/",
+      "title": "AliExpress",
+      "host": "www.aliexpress.com",
+      "root": true,
+      "visits": 30,
+      "days": 12,
+      "idleDays": 3,
+      "inputs": []
+    },
+    "simplenote": {
+      "url": "https://app.simplenote.com/",
+      "title": "Simplenote",
+      "host": "app.simplenote.com",
+      "root": true,
+      "visits": 40,
+      "days": 7,
+      "idleDays": 0,
+      "inputs": [
+        [
+          "simplenote",
+          1
+        ]
+      ]
+    },
+    "pyrrhic": {
+      "url": "https://altarbeastiful.github.io/pyrrhic-total-battle/",
+      "title": "Pyrrhic — march stack calculator for Total Battle",
+      "host": "altarbeastiful.github.io",
+      "root": false,
+      "visits": 42,
+      "days": 8,
+      "idleDays": 0,
+      "inputs": []
+    },
+    "github": {
+      "url": "https://github.com/",
+      "title": "GitHub",
+      "host": "github.com",
+      "root": true,
+      "visits": 39,
+      "days": 10,
+      "idleDays": 0,
+      "inputs": [
+        [
+          "git",
+          6.4
+        ]
+      ]
+    },
+    "gist": {
+      "url": "https://gist.github.com/",
+      "title": "Gist",
+      "host": "gist.github.com",
+      "root": true,
+      "visits": 4,
+      "days": 2,
+      "idleDays": 20,
+      "inputs": []
+    },
+    "gemini": {
+      "url": "https://gemini.google.com/app",
+      "title": "Google Gemini",
+      "host": "gemini.google.com",
+      "root": false,
+      "visits": 26,
+      "days": 6,
+      "idleDays": 0,
+      "inputs": []
+    },
+    "gnews": {
+      "url": "https://news.google.com/home",
+      "title": "Google Actualités",
+      "host": "news.google.com",
+      "root": false,
+      "visits": 24,
+      "days": 29,
+      "idleDays": 0,
+      "inputs": []
+    },
+    "gdrive": {
+      "url": "https://drive.google.com/drive/",
+      "title": "Google Drive",
+      "host": "drive.google.com",
+      "root": false,
+      "visits": 14,
+      "days": 9,
+      "idleDays": 0,
+      "inputs": []
+    },
+    "home_x": {
+      "url": "https://x.com/home",
+      "title": "Home / X",
+      "host": "x.com",
+      "root": false,
+      "visits": 20,
+      "days": 19,
+      "idleDays": 0,
+      "inputs": []
+    },
+    "home_drive": {
+      "url": "https://drive.google.com/drive/home",
+      "title": "Home - Google Drive",
+      "host": "drive.google.com",
+      "root": false,
+      "visits": 14,
+      "days": 9,
+      "idleDays": 0,
+      "inputs": []
+    },
+    "shorts": {
+      "url": "https://www.youtube.com/shorts/abc",
+      "title": "The holy grail - YouTube",
+      "host": "www.youtube.com",
+      "root": false,
+      "visits": 10,
+      "days": 1,
+      "idleDays": 5,
+      "inputs": []
+    },
+    "meteo": {
+      "url": "https://www.meteociel.fr/",
+      "title": "",
+      "host": "www.meteociel.fr",
+      "root": true,
+      "visits": 33,
+      "days": 15,
+      "idleDays": 2,
+      "inputs": []
+    },
+    "demo": {
+      "url": "http://127.0.0.1:8000/app/",
+      "title": "Note app",
+      "host": "127.0.0.1",
+      "root": false,
+      "visits": 3,
+      "days": 3,
+      "idleDays": 1,
+      "inputs": [
+        [
+          "demo",
+          3
+        ]
+      ]
+    },
+    "music_watch": {
+      "url": "https://music.youtube.com/watch?v=abc",
+      "title": "Some song - YouTube Music",
+      "host": "music.youtube.com",
+      "root": false,
+      "visits": 25,
+      "days": 12,
+      "idleDays": 0,
+      "inputs": [
+        [
+          "music",
+          3.5
+        ]
+      ]
+    },
+    "google": {
+      "url": "https://www.google.com/",
+      "title": "Google",
+      "host": "www.google.com",
+      "root": true,
+      "visits": 400,
+      "days": 120,
+      "idleDays": 0,
+      "inputs": []
+    },
+    "amazon_long": {
+      "url": "https://www.amazon.fr/",
+      "title": "Amazon.fr : livres, DVD, jeux vidéo, musique, high-tech, informatique, vêtements, chaussures, montres, bijoux, sport",
+      "host": "www.amazon.fr",
+      "root": true,
+      "visits": 90,
+      "days": 30,
+      "idleDays": 1,
+      "inputs": []
+    },
+    "long_noroot": {
+      "url": "https://wiki.example.org/pages/Q4",
+      "title": "Quarterly planning notes for the whole platform organisation, 2026 edition",
+      "host": "wiki.example.org",
+      "root": false,
+      "visits": 30,
+      "days": 10,
+      "idleDays": 1,
+      "inputs": []
+    },
+    "nbc_net": {
+      "url": "https://www.notebookcheck.net/",
+      "title": "Notebookcheck",
+      "host": "www.notebookcheck.net",
+      "root": true,
+      "visits": 56,
+      "days": 23,
+      "idleDays": 1,
+      "inputs": []
+    },
+    "nbc_biz": {
+      "url": "https://www.notebookcheck.biz/",
+      "title": "Notebookcheck",
+      "host": "www.notebookcheck.biz",
+      "root": true,
+      "visits": 48,
+      "days": 22,
+      "idleDays": 1,
+      "inputs": []
+    },
+    "blowers": {
+      "url": "https://www.theblowers.com/",
+      "title": "",
+      "host": "www.theblowers.com",
+      "root": true,
+      "visits": 119,
+      "days": 24,
+      "idleDays": 1,
+      "inputs": []
+    },
+    "vegan": {
+      "url": "https://theveganharmony.com/",
+      "title": "The Vegan Harmony",
+      "host": "theveganharmony.com",
+      "root": true,
+      "visits": 11,
+      "days": 1,
+      "idleDays": 30,
+      "inputs": []
+    }
+  },
+  "cases": [
+    {
+      "name": "mu: typed 'music' for music.youtube.com, musescore typed once -> music",
+      "typed": "mu",
+      "use": [
+        "music",
+        "muse"
+      ],
+      "expect": {
+        "url": "https://music.youtube.com/",
+        "reason": "learned",
+        "text": "music"
+      }
+    },
+    {
+      "name": "mu: musescore is a daily habit too -> ambiguous, nothing",
+      "typed": "mu",
+      "use": [
+        "music",
+        [
+          "muse",
+          {
+            "visits": 60,
+            "days": 20,
+            "idleDays": 0,
+            "inputs": [
+              [
+                "musescore",
+                5
+              ]
+            ]
+          }
+        ]
+      ],
+      "expect": null
+    },
+    {
+      "name": "mu: weak pick, but music.youtube.com is a habit and the host starts with it",
+      "typed": "mus",
+      "use": [
+        [
+          "music",
+          {
+            "inputs": [
+              [
+                "music",
+                1
+              ]
+            ]
+          }
+        ],
+        "muse"
+      ],
+      "expect": {
+        "url": "https://music.youtube.com/",
+        "reason": "habit",
+        "text": "music"
+      }
+    },
+    {
+      "name": "m: one character is too little to generalise",
+      "typed": "m",
+      "use": [
+        "music",
+        "muse"
+      ],
+      "expect": null
+    },
+    {
+      "name": "mus: exactly taught for musescore (2 picks) beats the longer learned text",
+      "typed": "mus",
+      "use": [
+        "music",
+        [
+          "muse",
+          {
+            "inputs": [
+              [
+                "mus",
+                2
+              ]
+            ]
+          }
+        ]
+      ],
+      "expect": {
+        "url": "https://musescore.com/",
+        "reason": "exact",
+        "text": "Musescore"
+      }
+    },
+    {
+      "name": "mus: two sites taught for exactly the same text, nearly as much -> nothing",
+      "typed": "mus",
+      "use": [
+        [
+          "music",
+          {
+            "inputs": [
+              [
+                "mus",
+                2.2
+              ]
+            ]
+          }
+        ],
+        [
+          "muse",
+          {
+            "inputs": [
+              [
+                "mus",
+                2
+              ]
+            ]
+          }
+        ]
+      ],
+      "expect": null
+    },
+    {
+      "name": "mus: two sites taught for the same text, one clearly more -> that one",
+      "typed": "mus",
+      "use": [
+        [
+          "music",
+          {
+            "inputs": [
+              [
+                "mus",
+                4
+              ]
+            ]
+          }
+        ],
+        [
+          "muse",
+          {
+            "inputs": [
+              [
+                "mus",
+                2
+              ]
+            ]
+          }
+        ]
+      ],
+      "expect": {
+        "url": "https://music.youtube.com/",
+        "reason": "exact",
+        "text": "music.youtube.com/"
+      }
+    },
+    {
+      "name": "music: exact pick, title does not start with it -> the host (it starts with it) completes",
+      "typed": "music",
+      "use": [
+        "music"
+      ],
+      "expect": {
+        "url": "https://music.youtube.com/",
+        "reason": "exact",
+        "text": "music.youtube.com/"
+      }
+    },
+    {
+      "name": "ma: two mail sites learned for 'mail' and 'mailbox' -> ambiguous",
+      "typed": "ma",
+      "use": [
+        "gmail",
+        "proton"
+      ],
+      "expect": null
+    },
+    {
+      "name": "ma: one mail site clearly more used",
+      "typed": "ma",
+      "use": [
+        "gmail",
+        [
+          "proton",
+          {
+            "inputs": [
+              [
+                "mailbox",
+                1
+              ]
+            ],
+            "visits": 12,
+            "days": 5
+          }
+        ]
+      ],
+      "expect": {
+        "url": "https://mail.google.com/mail/u/0/",
+        "reason": "learned",
+        "text": "mail"
+      }
+    },
+    {
+      "name": "mu: picks below the minimum, host not a habit -> nothing",
+      "typed": "mu",
+      "use": [
+        [
+          "music",
+          {
+            "inputs": [
+              [
+                "music",
+                2
+              ]
+            ],
+            "visits": 3,
+            "days": 2
+          }
+        ]
+      ],
+      "expect": null
+    },
+    {
+      "name": "mu: enough picks (3.2) without being a habit -> learned",
+      "typed": "mu",
+      "use": [
+        [
+          "music",
+          {
+            "inputs": [
+              [
+                "music",
+                3.2
+              ]
+            ],
+            "visits": 8,
+            "days": 4
+          }
+        ]
+      ],
+      "expect": {
+        "url": "https://music.youtube.com/",
+        "reason": "learned",
+        "text": "music"
+      }
+    },
+    {
+      "name": "mu: picks of several typed texts add up (1.5 + 1 + 1)",
+      "typed": "mu",
+      "use": [
+        [
+          "music",
+          {
+            "inputs": [
+              [
+                "music",
+                1.5
+              ],
+              [
+                "musi",
+                1
+              ],
+              [
+                "mus",
+                1
+              ]
+            ],
+            "visits": 8,
+            "days": 4
+          }
+        ]
+      ],
+      "expect": {
+        "url": "https://music.youtube.com/",
+        "reason": "learned",
+        "text": "music"
+      }
+    },
+    {
+      "name": "mu: a habit alone does not complete two characters",
+      "typed": "mu",
+      "use": [
+        [
+          "music",
+          {
+            "inputs": []
+          }
+        ]
+      ],
+      "expect": null
+    },
+    {
+      "name": "ab: 'a' was learned for amazon, 'ab' is not a start of it -> no evidence",
+      "typed": "ab",
+      "use": [
+        [
+          "amazon",
+          {
+            "inputs": [
+              [
+                "a",
+                5
+              ]
+            ]
+          }
+        ]
+      ],
+      "expect": null
+    },
+    {
+      "name": "a: exact one-letter pick works (explicitly taught)",
+      "typed": "a",
+      "use": [
+        [
+          "amazon",
+          {
+            "inputs": [
+              [
+                "a",
+                5
+              ]
+            ]
+          }
+        ]
+      ],
+      "expect": {
+        "url": "https://www.amazon.fr/",
+        "reason": "exact",
+        "text": "Amazon.fr"
+      }
+    },
+    {
+      "name": "pyr: a title habit completes the title",
+      "typed": "pyr",
+      "use": [
+        "pyrrhic"
+      ],
+      "expect": {
+        "url": "https://altarbeastiful.github.io/pyrrhic-total-battle/",
+        "reason": "habit",
+        "text": "Pyrrhic — march stack calculator for Total Battle"
+      }
+    },
+    {
+      "name": "Pyr : case and surrounding spaces do not matter",
+      "typed": " Pyr ",
+      "use": [
+        "pyrrhic"
+      ],
+      "expect": {
+        "url": "https://altarbeastiful.github.io/pyrrhic-total-battle/",
+        "reason": "habit",
+        "text": "Pyrrhic — march stack calculator for Total Battle"
+      }
+    },
+    {
+      "name": "the: many visits in one day is not a habit",
+      "typed": "the",
+      "use": [
+        "shorts"
+      ],
+      "expect": null
+    },
+    {
+      "name": "hom: one title clearly more used than the other",
+      "typed": "hom",
+      "use": [
+        "home_x",
+        "home_drive"
+      ],
+      "expect": {
+        "url": "https://x.com/home",
+        "reason": "habit",
+        "text": "Home / X"
+      }
+    },
+    {
+      "name": "hom: both used about the same -> nothing",
+      "typed": "hom",
+      "use": [
+        "home_x",
+        [
+          "home_drive",
+          {
+            "days": 14
+          }
+        ]
+      ],
+      "expect": null
+    },
+    {
+      "name": "goo: google.com itself is as used as the best google site -> nothing (Firefox decides)",
+      "typed": "goo",
+      "use": [
+        "gemini",
+        "gnews",
+        "gdrive",
+        "google"
+      ],
+      "expect": null
+    },
+    {
+      "name": "ama: home page title and host both match -> title",
+      "typed": "ama",
+      "use": [
+        "amazon",
+        "aliexpress"
+      ],
+      "expect": {
+        "url": "https://www.amazon.fr/",
+        "reason": "habit",
+        "text": "Amazon.fr"
+      }
+    },
+    {
+      "name": "met: host without www, no title -> the host",
+      "typed": "met",
+      "use": [
+        "meteo"
+      ],
+      "expect": {
+        "url": "https://www.meteociel.fr/",
+        "reason": "habit",
+        "text": "meteociel.fr/"
+      }
+    },
+    {
+      "name": "www.: typing www. does not match a host that starts with www. only by the prefix rule",
+      "typed": "www.m",
+      "use": [
+        "meteo"
+      ],
+      "expect": null
+    },
+    {
+      "name": "git: site learned and used a lot vs a rarely used subdomain",
+      "typed": "git",
+      "use": [
+        "github",
+        "gist"
+      ],
+      "expect": {
+        "url": "https://github.com/",
+        "reason": "exact",
+        "text": "GitHub"
+      }
+    },
+    {
+      "name": "gi: gist is rare -> github wins on its habit and its picks",
+      "typed": "gi",
+      "use": [
+        "github",
+        "gist"
+      ],
+      "expect": {
+        "url": "https://github.com/",
+        "reason": "learned",
+        "text": "GitHub"
+      }
+    },
+    {
+      "name": "demo: taught text, title unrelated -> the page, nothing inline",
+      "typed": "demo",
+      "use": [
+        "demo"
+      ],
+      "expect": {
+        "url": "http://127.0.0.1:8000/app/",
+        "reason": "exact",
+        "text": null
+      }
+    },
+    {
+      "name": "mu: a site not visited for over a year is ignored",
+      "typed": "mu",
+      "use": [
+        [
+          "music",
+          {
+            "idleDays": 500
+          }
+        ]
+      ],
+      "expect": null
+    },
+    {
+      "name": "mu: an old rival does not block a current site",
+      "typed": "mu",
+      "use": [
+        "music",
+        [
+          "muse",
+          {
+            "idleDays": 500,
+            "visits": 60,
+            "days": 20,
+            "inputs": [
+              [
+                "musescore",
+                5
+              ]
+            ]
+          }
+        ]
+      ],
+      "expect": {
+        "url": "https://music.youtube.com/",
+        "reason": "learned",
+        "text": "music"
+      }
+    },
+    {
+      "name": "mu: pages of one site do not compete; the page picked for the text is chosen",
+      "typed": "mu",
+      "use": [
+        [
+          "music",
+          {
+            "inputs": []
+          }
+        ],
+        "music_watch"
+      ],
+      "expect": {
+        "url": "https://music.youtube.com/watch?v=abc",
+        "reason": "learned",
+        "text": "music"
+      }
+    },
+    {
+      "name": "mu: exactly twice as many uses wins",
+      "typed": "mu",
+      "use": [
+        [
+          "music",
+          {
+            "inputs": [
+              [
+                "music",
+                4
+              ]
+            ],
+            "visits": 8,
+            "days": 4
+          }
+        ],
+        [
+          "muse",
+          {
+            "inputs": [
+              [
+                "musescore",
+                2
+              ]
+            ],
+            "visits": 3,
+            "days": 2
+          }
+        ]
+      ],
+      "expect": {
+        "url": "https://music.youtube.com/",
+        "reason": "learned",
+        "text": "music"
+      }
+    },
+    {
+      "name": "goo: a title used a lot over many days completes when no rival site is as used",
+      "typed": "goo",
+      "use": [
+        "gemini",
+        "gnews",
+        "gdrive"
+      ],
+      "expect": {
+        "url": "https://news.google.com/home",
+        "reason": "habit",
+        "text": "Google Actualités"
+      }
+    },
+    {
+      "name": "mu: a little less than twice as many uses does not",
+      "typed": "mu",
+      "use": [
+        [
+          "music",
+          {
+            "inputs": [
+              [
+                "music",
+                3.9
+              ]
+            ],
+            "visits": 8,
+            "days": 4
+          }
+        ],
+        [
+          "muse",
+          {
+            "inputs": [
+              [
+                "musescore",
+                2
+              ]
+            ],
+            "visits": 3,
+            "days": 2
+          }
+        ]
+      ],
+      "expect": null
+    },
+    {
+      "name": "mu: nothing typed before for it and no habit -> nothing",
+      "typed": "mu",
+      "use": [
+        "muse"
+      ],
+      "expect": null
+    },
+    {
+      "name": "empty text -> nothing",
+      "typed": "  ",
+      "use": [
+        "music"
+      ],
+      "expect": null
+    },
+    {
+      "name": "no candidates -> nothing",
+      "typed": "mu",
+      "use": [],
+      "expect": null
+    },
+    {
+      "name": "ama: a very long title is not completed, the host is",
+      "typed": "ama",
+      "use": [
+        "amazon_long"
+      ],
+      "expect": {
+        "url": "https://www.amazon.fr/",
+        "reason": "habit",
+        "text": "amazon.fr/"
+      }
+    },
+    {
+      "name": "qua: a very long title and no host to complete -> the page on top, nothing inline",
+      "typed": "qua",
+      "use": [
+        "long_noroot"
+      ],
+      "expect": {
+        "url": "https://wiki.example.org/pages/Q4",
+        "reason": "habit",
+        "text": null
+      }
+    },
+    {
+      "name": "a 60 character title is still completed",
+      "typed": "pyr",
+      "use": [
+        [
+          "pyrrhic",
+          {
+            "title": "Pyrrhic march stack calculator for Total Battle planner 123"
+          }
+        ]
+      ],
+      "expect": {
+        "url": "https://altarbeastiful.github.io/pyrrhic-total-battle/",
+        "reason": "habit",
+        "text": "Pyrrhic march stack calculator for Total Battle planner 123"
+      }
+    },
+    {
+      "name": "not: two sites about equally used -> nothing, Firefox decides",
+      "typed": "not",
+      "use": [
+        "nbc_net",
+        "nbc_biz"
+      ],
+      "expect": null
+    },
+    {
+      "name": "the: one site used a lot, one seen on a single day -> the habit site",
+      "typed": "the",
+      "use": [
+        "blowers",
+        "vegan"
+      ],
+      "expect": {
+        "url": "https://www.theblowers.com/",
+        "reason": "habit",
+        "text": "theblowers.com/"
+      }
+    }
+  ]
+}

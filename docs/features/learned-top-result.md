@@ -2,7 +2,7 @@
 
 # Learned top result
 
-As in Chrome, the address bar completes the title of a page you visit (simple becomes Simplenote - app.simplenote.com) or a word you picked a page for, even when it is not the start of the address.
+As in Chrome, the address bar completes what you mean: a page whose title or site you use as a habit (simple becomes Simplenote - app.simplenote.com), or the page you picked for a longer text you typed before (mu for music), when it clearly beats the other sites.
 
 - Id: `learned-top-result`
 - Category: address bar
@@ -17,3 +17,5 @@ As in Chrome, the address bar completes the title of a page you visit (simple be
 - `min_chars`: number; default `3`
 - `min_visits`: number; default `10`
 - `min_days`: number; default `3`
+- `prefix_picks`: number; default `3`
+- `ratio`: number; default `2`

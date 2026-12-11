@@ -29,6 +29,8 @@ user_pref("browser.urlbar.suggest.trending", false);
 // option: min_chars = 3
 // option: min_visits = 10
 // option: min_days = 3
+// option: prefix_picks = 3
+// option: ratio = 2
 // feature: gamma22-colors
 user_pref("gfx.color_management.mode", 1);
 user_pref("gfx.color_management.display_profile", "{DATA_DIR}/icc/srgb-gamma22-firefox.icc");
