@@ -26,4 +26,4 @@ Screenshots are optional for this feature (it has no stylesheet).
 
 | Chrome | Firefox default | Firefox customized |
 | --- | --- | --- |
-| `screenshots/learned-top-result/chrome.png` (placeholder) | ![Firefox default](../screenshots/learned-top-result/firefox-default.png) | ![Firefox customized](../screenshots/learned-top-result/firefox-customized.png) |
+| ![Chrome](../screenshots/learned-top-result/chrome.png) | ![Firefox default](../screenshots/learned-top-result/firefox-default.png) | ![Firefox customized](../screenshots/learned-top-result/firefox-customized.png) |
