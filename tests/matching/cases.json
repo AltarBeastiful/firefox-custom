@@ -112,7 +112,7 @@
     },
     "pyrrhic": {
       "url": "https://altarbeastiful.github.io/pyrrhic-total-battle/",
-      "title": "Pyrrhic — march stack calculator for Total Battle",
+      "title": "Pyrrhic \u2014 march stack calculator for Total Battle",
       "host": "altarbeastiful.github.io",
       "root": false,
       "visits": 42,
@@ -157,7 +157,7 @@
     },
     "gnews": {
       "url": "https://news.google.com/home",
-      "title": "Google Actualités",
+      "title": "Google Actualit\u00e9s",
       "host": "news.google.com",
       "root": false,
       "visits": 24,
@@ -257,7 +257,7 @@
     },
     "amazon_long": {
       "url": "https://www.amazon.fr/",
-      "title": "Amazon.fr : livres, DVD, jeux vidéo, musique, high-tech, informatique, vêtements, chaussures, montres, bijoux, sport",
+      "title": "Amazon.fr : livres, DVD, jeux vid\u00e9o, musique, high-tech, informatique, v\u00eatements, chaussures, montres, bijoux, sport",
       "host": "www.amazon.fr",
       "root": true,
       "visits": 90,
@@ -653,7 +653,7 @@
       "expect": {
         "url": "https://altarbeastiful.github.io/pyrrhic-total-battle/",
         "reason": "habit",
-        "text": "Pyrrhic — march stack calculator for Total Battle"
+        "text": "Pyrrhic \u2014 march stack calculator for Total Battle"
       }
     },
     {
@@ -665,7 +665,7 @@
       "expect": {
         "url": "https://altarbeastiful.github.io/pyrrhic-total-battle/",
         "reason": "habit",
-        "text": "Pyrrhic — march stack calculator for Total Battle"
+        "text": "Pyrrhic \u2014 march stack calculator for Total Battle"
       }
     },
     {
@@ -890,7 +890,7 @@
       "expect": {
         "url": "https://news.google.com/home",
         "reason": "habit",
-        "text": "Google Actualités"
+        "text": "Google Actualit\u00e9s"
       }
     },
     {

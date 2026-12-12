@@ -232,6 +232,20 @@ def shot_after_visit(m, base, grab_to, page, feature):
     subprocess.run(["xdotool", "key", "Escape", "Escape"], env=dict(os.environ, DISPLAY=DISPLAY), check=True)
 
 
+def shot_learned(m, base, grab_to):
+    """A page visited as a habit (12 visits over 6 days) completes from its first letters, with its title."""
+    m.chrome("const day = 864e5, now = Date.now(); const visits = [];"
+             "for (let d = 1; d <= 6; d++) for (let i = 0; i < 2; i++) visits.push({date: new Date(now - d * day - i * 36e5)});"
+             "return PlacesUtils.history.insertMany([{url: arguments[0] + '/docs', title: 'Docs example', visits}]).then(() => 1)",
+             [base])
+    open_tabs(m, base, ["news"])
+    m.chrome("gBrowser.selectedTab = gBrowser.addTab('about:blank', {triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal()}); return 1")
+    time.sleep(1)
+    type_address("doc")
+    grab_to("learned-top-result")
+    subprocess.run(["xdotool", "key", "Escape", "Escape"], env=dict(os.environ, DISPLAY=DISPLAY), check=True)
+
+
 def shot_redirect(m, base, grab_to):
     shot_after_visit(m, base, grab_to, "go", "address-bar-favicon")
 
@@ -281,7 +295,8 @@ def run_chrome(wanted):
                 chrome.wait(timeout=20)
 
 
-SHOTS = {"tabs": shot_tabs, "context": shot_context, "redirect": shot_redirect, "swap": shot_swap}
+SHOTS = {"tabs": shot_tabs, "context": shot_context, "redirect": shot_redirect, "swap": shot_swap,
+         "learned": shot_learned}
 SITE_PORT = 0
 
 

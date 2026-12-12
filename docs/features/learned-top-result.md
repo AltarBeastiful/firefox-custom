@@ -19,3 +19,11 @@ As in Chrome, the address bar completes what you mean: a page whose title or sit
 - `min_days`: number; default `3`
 - `prefix_picks`: number; default `3`
 - `ratio`: number; default `2`
+
+## Screenshots
+
+Screenshots are optional for this feature (it has no stylesheet).
+
+| Chrome | Firefox default | Firefox customized |
+| --- | --- | --- |
+| `screenshots/learned-top-result/chrome.png` (placeholder) | ![Firefox default](../screenshots/learned-top-result/firefox-default.png) | ![Firefox customized](../screenshots/learned-top-result/firefox-customized.png) |
