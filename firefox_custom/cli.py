@@ -44,6 +44,15 @@ def pick_profiles(args, configured=None):
     return ff_profiles.select(ffdir, configured or "default")
 
 
+def check_profiles(args) -> None:
+    """Raise ProfileError now if the wizard could not end on a profile to install to."""
+    ffdir = firefox_dir(args)
+    if args.all_profiles:
+        ff_profiles.select_all(ffdir)
+    else:
+        ff_profiles.select(ffdir, args.profile or "default")
+
+
 def add_feature(plan: record.Plan, fid: str, folder: Path, manifest: dict, values: dict) -> None:
     """Add one feature's payloads, with its option values, to `plan`."""
     plan.features[fid] = values
@@ -79,7 +88,14 @@ def run_wizard(args) -> Path | None:
 def install(args) -> int:
     if system.running_as_root():
         return fail(ROOT_REFUSAL)
+    was_running = system.running_firefox()
+    if not refuse_if_running(args):
+        return 1
     if not args.config:
+        try:
+            check_profiles(args)
+        except ff_profiles.ProfileError as e:
+            return fail(e)
         written = run_wizard(args)
         if written is None:
             return 1
@@ -121,7 +137,7 @@ def install(args) -> int:
         return fail(e)
     if plan.css:
         plan.pref_lines.append(STYLESHEETS_PREF)
-    if not refuse_if_running(args):
+    if not was_running and not refuse_if_running(args):  # Firefox may have started meanwhile
         return 1
     try:
         targets = pick_profiles(args, config.get("profile"))

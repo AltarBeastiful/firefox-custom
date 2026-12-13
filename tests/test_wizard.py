@@ -171,3 +171,54 @@ class WizardTests(WizardCase):
         self.assertIn("Chrome Mask", out)
         self.assertRegex(out, r"(?i)optional")
         self.assertRegex(out, r"(?i)privacy")
+
+
+class CheckBeforeAskingTests(WizardCase):
+    def assert_stopped_before_asking(self, r):
+        self.assertNotEqual(0, r.returncode)
+        self.assertNotIn("Features", r.stdout)
+        self.assertNotIn("Toggle", r.stdout)
+        self.assertFalse(self.config_path.exists())
+        self.assertFalse((self.default / "user.js").exists())
+
+    def test_with_firefox_running_the_wizard_stops_before_its_first_question(self):
+        self.sandbox.set_running("firefox")
+        r = self.wizard("", "", "", "")
+        self.assert_stopped_before_asking(r)
+        self.assertIn("Firefox is running", r.stderr)
+
+    def test_with_no_profile_found_the_wizard_stops_before_its_first_question(self):
+        (self.ff / "profiles.ini").unlink()
+        r = self.wizard("", "", "", "")
+        self.assert_stopped_before_asking(r)
+        self.assertIn("no profiles.ini", r.stderr)
+
+    def test_with_an_unknown_profile_option_the_wizard_stops_before_its_first_question(self):
+        r = self.wizard("", "", "", extra=("--profile", "nope"))
+        self.assert_stopped_before_asking(r)
+        self.assertIn("no profile named or located at 'nope'", r.stderr)
+
+    def test_with_no_profile_folder_all_profiles_stops_before_the_first_question(self):
+        for p in (self.default, self.work):
+            p.rmdir()
+        r = self.wizard("", "", "", extra=("--all-profiles",))
+        self.assert_stopped_before_asking(r)
+        self.assertIn("no profile folders found", r.stderr)
+
+    def test_with_the_default_profile_folder_missing_the_wizard_stops_before_its_first_question(self):
+        self.default.rmdir()
+        r = self.wizard("", "", "", "")
+        self.assert_stopped_before_asking(r)
+        self.assertIn("does not exist", r.stderr)
+
+    def test_firefox_started_during_the_questions_still_stops_the_install(self):
+        # The wizard writes its config over the fake process list; a feature with id "firefox"
+        # puts "firefox = true" in it, so Firefox "runs" once the questions are answered.
+        self.sandbox.write("cfg/features/firefox/manifest.toml",
+                           'id = "firefox"\ntitle = "T"\ndescription = "D"\ncategory = "tabs"\n'
+                           'platforms = ["linux"]\nroot = false\ntested_versions = ["161.0"]\n'
+                           'requires = []\nconflicts = []\n')
+        r = self.wizard("firefox", "", "", "", extra=("--write-config", str(self.sandbox.processes)))
+        self.assertNotEqual(0, r.returncode)
+        self.assertIn("Firefox is running", r.stderr)
+        self.assertFalse((self.default / "user.js").exists())
