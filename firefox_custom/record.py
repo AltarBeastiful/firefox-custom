@@ -5,7 +5,6 @@ the features and their option values, the files we changed as they were before, 
 install, and whether the scripts reached its `mozilla.cfg`. Choosing the features is done
 elsewhere and handed in as a Plan.
 """
-import configparser
 import hashlib
 import json
 import os
@@ -16,6 +15,7 @@ from pathlib import Path
 
 from . import __version__
 from . import assets as ff_assets
+from . import profiles as ff_profiles
 from . import system
 
 FORMAT = 1
@@ -183,7 +183,7 @@ def _why_scripts_cannot_run(firefox: system.Install | None, data: dict) -> Probl
         return Problem("no Firefox install found; root features are not running",
                        "run `firefox-custom install --install-dir <Firefox folder>`")
     if not firefox.supports_autoconfig:
-        return Problem("snap Firefox does not support autoconfig; root features are not running",
+        return Problem(f"{firefox.kind} Firefox gets the profile features only; root features are not running",
                        "use Firefox from mozilla.org or your distribution's package to run them")
     if not data.get("scripts_in_cfg"):
         return Problem(f"the scripts of the root features did not reach {firefox.cfg} "
@@ -201,13 +201,17 @@ def _why_scripts_cannot_run(firefox: system.Install | None, data: dict) -> Probl
 # ---- which Firefox install a profile uses
 
 def firefox_install(profile: Path, install_dir: Path | None = None) -> system.Install | None:
-    """`install_dir`, else the profile's last Firefox (compatibility.ini), else the usual places."""
+    """`install_dir`, else the profile's last Firefox (compatibility.ini), else the snap or
+    flatpak whose folder holds the profile, else the usual places."""
     platform = system.current_platform()
     if install_dir is not None:
         return system.detect_install(install_dir, platform)
     last = _last_platform_dir(profile)
     if last is not None:
         return system.detect_install(last, platform)
+    packaged = system.packaged_install_dir(profile)
+    if packaged is not None:
+        return system.detect_install(packaged, platform)
     return system.detect_install(None, platform)
 
 
@@ -222,20 +226,12 @@ def current_firefox(profile: Path, install_dir: Path | None = None) -> system.In
 
 
 def _last_platform_dir(profile: Path) -> Path | None:
-    ini = profile / "compatibility.ini"
-    if not ini.exists():
+    path = ff_profiles.last_platform_dir(profile)
+    if path is None:
         return None
-    parser = configparser.ConfigParser(interpolation=None)
-    try:
-        parser.read_string(ini.read_text(encoding="utf-8", errors="replace"))
-    except configparser.Error:
-        return None
-    value = parser.get("Compatibility", "LastPlatformDir", fallback="").strip()
-    if not value:
-        return None
-    path = Path(value)
-    # A snap path is enough to know autoconfig is unavailable, even once that revision is gone.
-    if path.is_dir() or "/snap/" in path.as_posix() + "/":
+    # A snap or flatpak path is enough to know autoconfig is unavailable, even once that
+    # revision is gone (the flatpak's /app is only there inside it).
+    if path.is_dir() or system.install_kind(path, system.current_platform()) in system.NO_AUTOCONFIG:
         return path
     return None
 
@@ -477,8 +473,8 @@ def _add_scripts(firefox: system.Install | None, scripts: list, profile: Path) -
         system.warn("no Firefox install directory found; root features skipped (pass --install-dir)")
         return False
     if not firefox.supports_autoconfig:
-        system.warn("snap Firefox does not support autoconfig; "
-                    "skipping root features (profile layer still applied)")
+        system.warn(f"{firefox.kind} Firefox gets the profile features only: root features skipped "
+                    "(they run with Firefox from mozilla.org or your distribution's package)")
         return False
     for path in (firefox.cfg, firefox.loader):
         if path.exists() and not system.is_ours(path):

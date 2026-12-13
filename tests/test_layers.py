@@ -152,11 +152,9 @@ class AutoconfigTests(LayerCase):
         self.assertIn('pref("general.config.filename", "mozilla.cfg");', loader)
         self.assertIn('pref("general.config.sandbox_enabled", false);', loader)
 
-    def test_deb_tarball_flatpak_and_windows_use_install_dir_root(self):
+    def test_deb_tarball_and_windows_use_install_dir_root(self):
         for parts, platform in ((("usr", "lib", "firefox"), "linux"),
                                 (("opt", "firefox"), "linux"),
-                                (("var", "lib", "flatpak", "app", "org.mozilla.firefox", "current",
-                                  "active", "files", "lib", "firefox"), "linux"),
                                 (("Program Files", "Mozilla Firefox"), "windows")):
             with self.subTest(parts=parts):
                 d = self.use_dir(*parts)
@@ -174,14 +172,18 @@ class AutoconfigTests(LayerCase):
         self.assertTrue((d / "Contents" / "Resources" / "mozilla.cfg").exists())
         self.assertTrue((d / "Contents" / "Resources" / "defaults" / "pref" / "autoconfig.js").exists())
 
-    def test_snap_warns_skips_autoconfig_but_applies_profile_layer(self):
-        d = self.use_dir("snap", "firefox", "current", "usr", "lib", "firefox")
+    def test_snap_and_flatpak_warn_skip_autoconfig_but_apply_profile_layer(self):
         self.feature("p", {"chrome.css": "#p {}\n"})
-        result = self.install(["a", "p"])
-        self.assertEqual(0, result.returncode, result.stderr)
-        self.assertIn("snap", result.stderr.lower())
-        self.assertFalse((d / "mozilla.cfg").exists())
-        self.assertIn("#p {}", self.css.read_text(encoding="utf-8"))
+        for kind, parts in (("snap", ("snap", "firefox", "current", "usr", "lib", "firefox")),
+                            ("flatpak", ("var", "lib", "flatpak", "app", "org.mozilla.firefox", "current",
+                                         "active", "files", "lib", "firefox"))):
+            with self.subTest(kind=kind):
+                d = self.use_dir(*parts)
+                result = self.install(["a", "p"])
+                self.assertEqual(0, result.returncode, result.stderr)
+                self.assertIn(f"{kind} Firefox gets the profile features only", result.stderr)
+                self.assertFalse((d / "mozilla.cfg").exists())
+                self.assertIn("#p {}", self.css.read_text(encoding="utf-8"))
 
     def test_opt_out_flag_skips_autoconfig(self):
         self.assertEqual(0, self.install(["a"], "--no-autoconfig").returncode)

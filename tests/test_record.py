@@ -264,6 +264,20 @@ class FirefoxInstallTests(RecordCase):
         self.compatibility("/snap/firefox/7000/usr/lib/firefox")
         self.assertEqual("snap", record.firefox_install(self.profile).kind)
 
+    def test_a_usr_lib64_path_is_rpm_and_runs_scripts(self):
+        rpm = self.root / "usr" / "lib64" / "firefox"
+        rpm.mkdir(parents=True)
+        self.compatibility(rpm)
+        found = record.firefox_install(self.profile)
+        self.assertEqual("rpm", found.kind)
+        self.assertTrue(found.supports_autoconfig)
+
+    def test_the_flatpak_s_app_path_is_flatpak_and_runs_no_scripts(self):
+        self.compatibility("/app/lib/firefox")
+        found = record.firefox_install(self.profile)
+        self.assertEqual("flatpak", found.kind)
+        self.assertFalse(found.supports_autoconfig)
+
 
 class RefusalTests(RecordCase):
     def test_a_record_with_a_newer_format_is_refused(self):

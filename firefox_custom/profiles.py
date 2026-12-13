@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
+from . import system
+
 
 class ProfileError(Exception):
     pass
@@ -18,14 +20,28 @@ class Profile:
     is_default: bool = False
 
 
-def default_firefox_dir() -> Path:
-    """Firefox's per-user config folder (holds profiles.ini) for this platform."""
+def firefox_dirs() -> list[Path]:
+    """The folders Firefox keeps profiles.ini in on this platform, the most usual first.
+
+    On Linux: the legacy folder; the XDG one Firefox 147+ uses for new profiles when the
+    legacy one does not exist (toolkit/xre/nsXREDirProvider.cpp, GetLegacyOrXDGHomePath);
+    then the snap's and the flatpak's (system.PACKAGED).
+    """
     home = Path.home()
     if sys.platform == "win32":
-        return Path(os.environ.get("APPDATA", home / "AppData" / "Roaming")) / "Mozilla" / "Firefox"
+        return [Path(os.environ.get("APPDATA", home / "AppData" / "Roaming")) / "Mozilla" / "Firefox"]
     if sys.platform == "darwin":
-        return home / "Library" / "Application Support" / "Firefox"
-    return home / ".mozilla" / "firefox"
+        return [home / "Library" / "Application Support" / "Firefox"]
+    return [home / ".mozilla" / "firefox", xdg_config_home() / "mozilla" / "firefox",
+            system.packaged_home("snap") / "common" / ".mozilla" / "firefox",
+            system.packaged_home("flatpak") / ".mozilla" / "firefox",
+            system.packaged_home("flatpak") / "config" / "mozilla" / "firefox"]
+
+
+def xdg_config_home() -> Path:
+    """$XDG_CONFIG_HOME when set to an absolute path (Firefox ignores others), else ~/.config."""
+    value = os.environ.get("XDG_CONFIG_HOME", "")
+    return Path(value) if value and Path(value).is_absolute() else Path.home() / ".config"
 
 
 def _read_ini(path: Path) -> configparser.ConfigParser:
@@ -76,6 +92,24 @@ def list_profiles(firefox_dir: Path) -> list[Profile]:
     return profiles
 
 
+def find_profiles(dirs: list[Path]) -> list[Profile]:
+    """The profiles of every folder in `dirs` that has a profiles.ini, in that order.
+
+    Each folder flags its own default; of those, the one used last stays the default.
+    """
+    found = [list_profiles(d) for d in dirs if (d / "profiles.ini").exists()]
+    if not found:
+        listed = ", ".join(str(d) for d in dirs)
+        raise ProfileError(f"no profiles.ini in {listed} (use --firefox-dir or pass a profile path)")
+    profiles = [p for group in found for p in group]
+    defaults = [p for p in profiles if p.is_default]
+    if len(defaults) > 1:
+        kept = max(defaults, key=_last_used_time)  # the first of equals
+        for p in defaults:
+            p.is_default = p is kept
+    return profiles
+
+
 def default_profile(profiles: list[Profile]) -> Profile:
     for profile in profiles:
         if profile.is_default:
@@ -93,28 +127,30 @@ def _existing(path: Path, label: str) -> Path:
     return path
 
 
-def select(firefox_dir: Path, value: str) -> list[Profile]:
+def select(dirs: list[Path], value: str) -> list[Profile]:
     """Resolve 'default', a profile name, or a profile folder path."""
     if value == "default":
-        profile = default_profile(list_profiles(firefox_dir))
+        profile = default_profile(find_profiles(dirs))
         return [Profile(profile.name, _existing(profile.path, profile.name), True)]
-    listing = firefox_dir / "profiles.ini"
-    if listing.exists():
-        for profile in list_profiles(firefox_dir):
-            if profile.name == value:
-                return [Profile(profile.name, _existing(profile.path, value), profile.is_default)]
+    if any((d / "profiles.ini").exists() for d in dirs):
+        named = [p for p in find_profiles(dirs) if p.name == value]
+        if len(named) > 1:
+            places = ", ".join(str(p.path) for p in named)
+            raise ProfileError(f"several profiles are named '{value}' ({places}); pass --profile <its path>")
+        if named:
+            return [Profile(value, _existing(named[0].path, value), named[0].is_default)]
     path = Path(value).expanduser()
     if not path.is_dir() and not path.is_absolute():
-        path = firefox_dir / value
+        path = next((d / value for d in dirs if (d / value).is_dir()), path)
     if path.is_dir():
         return [Profile(path.name, path)]
     raise ProfileError(f"no profile named or located at '{value}'")
 
 
-def select_all(firefox_dir: Path) -> list[Profile]:
-    profiles = [p for p in list_profiles(firefox_dir) if p.path.is_dir()]
+def select_all(dirs: list[Path]) -> list[Profile]:
+    profiles = [p for p in find_profiles(dirs) if p.path.is_dir()]
     if not profiles:
-        raise ProfileError(f"no profile folders found for {firefox_dir / 'profiles.ini'}")
+        raise ProfileError(f"no profile folders found for {', '.join(str(d / 'profiles.ini') for d in dirs)}")
     return profiles
 
 
@@ -124,32 +160,69 @@ def report_profile(profile: Profile, total: int) -> None:
         print(f"== profile {profile.name} ({profile.path}) ==")
 
 
-def last_used(profile: Profile) -> str:
+def _last_used_time(profile: Profile) -> float:
     for name in ("prefs.js", "times.json"):
         f = profile.path / name
         if f.exists():
-            return datetime.fromtimestamp(f.stat().st_mtime).strftime("%Y-%m-%d")
-    return "unknown"
+            return f.stat().st_mtime
+    return 0.0
 
 
-def choose(firefox_dir: Path, is_customized, stdin=None, out=None) -> list[Profile]:
+def last_platform_dir(profile: Path) -> Path | None:
+    """The folder of the Firefox that last ran the profile (compatibility.ini), as written there."""
+    ini = profile / "compatibility.ini"
+    if not ini.exists():
+        return None
+    parser = configparser.ConfigParser(interpolation=None)
+    try:
+        parser.read_string(ini.read_text(encoding="utf-8", errors="replace"))
+    except (OSError, configparser.Error):
+        return None
+    value = parser.get("Compatibility", "LastPlatformDir", fallback="").strip()
+    return Path(value) if value else None
+
+
+def firefox_label(profile: Profile) -> str:
+    """Which Firefox the profile belongs to: deb, tarball, snap, flatpak... or never started."""
+    last = last_platform_dir(profile.path)
+    return system.install_kind(last, system.current_platform()) if last else "never started"
+
+
+def _shown_folder(path: Path, several_places: bool) -> str:
+    """The profile folder's name, or its path (from ~) when profiles come from several places."""
+    if not several_places:
+        return path.name
+    try:
+        return "~/" + path.relative_to(Path.home()).as_posix()
+    except ValueError:
+        return str(path)
+
+
+def last_used(profile: Profile) -> str:
+    when = _last_used_time(profile)
+    return datetime.fromtimestamp(when).strftime("%Y-%m-%d") if when else "unknown"
+
+
+def choose(dirs: list[Path], is_customized, stdin=None, out=None) -> list[Profile]:
     """Show the profile list (default first, pre-selected) and read a choice."""
-    return [choose_entry(firefox_dir, is_customized, stdin, out)[1]]
+    return [choose_entry(dirs, is_customized, stdin, out)[1]]
 
 
-def choose_entry(firefox_dir: Path, is_customized, stdin=None, out=None):
+def choose_entry(dirs: list[Path], is_customized, stdin=None, out=None):
     """Like choose, but returns (label, profile); the label is 'default' for the first entry."""
     stdin, out = stdin or sys.stdin, out or sys.stdout
-    profiles = list_profiles(firefox_dir)
+    profiles = find_profiles(dirs)
     default = default_profile(profiles)
     entries = [("default", default)] + [(p.name, p) for p in profiles]
+    several_places = len({p.path.parent for p in profiles}) > 1
     print("Firefox profiles:", file=out)
     for i, (label, p) in enumerate(entries, 1):
         marker = "(default)" if p.is_default and i > 1 else ""
         state = "customized" if is_customized(p) else "not customized"
-        folder = p.path.name
+        folder = _shown_folder(p.path, several_places)
         shown = f"default -> {p.name}" if i == 1 else p.name
-        print(f"  {i}  {shown}  {folder}  {marker}  last used {last_used(p)}  {state}", file=out)
+        print(f"  {i}  {shown}  {folder}  {marker}  {firefox_label(p)}  last used {last_used(p)}  {state}",
+              file=out)
     print("Choose a profile [1]: ", end="", file=out, flush=True)
     answer = stdin.readline().strip()
     if not answer:

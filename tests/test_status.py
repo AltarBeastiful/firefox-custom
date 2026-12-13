@@ -90,7 +90,7 @@ class StatusTests(LayerCase):
             "[Compatibility]\nLastPlatformDir=/snap/firefox/7000/usr/lib/firefox\n", encoding="utf-8")
         out = self.sandbox.run("status", "--profile", str(self.sandbox.profile)).stdout
         self.assertIn("a (root feature, not running)", out)
-        self.assertIn("snap Firefox does not support autoconfig", out)
+        self.assertIn("snap Firefox gets the profile features only", out)
 
     def test_a_script_missing_from_mozilla_cfg_is_reported(self):
         self.install()

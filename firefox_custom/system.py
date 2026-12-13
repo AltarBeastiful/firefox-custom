@@ -18,8 +18,33 @@ pref("general.config.obscure_value", 0);
 pref("general.config.sandbox_enabled", false);
 """
 FIREFOX_NAMES = {"firefox", "firefox-bin", "firefox-esr", "firefox.exe"}
-LINUX_CANDIDATES = ["/usr/lib/firefox", "/usr/lib/firefox-esr", "/opt/firefox",
-                    "/var/lib/flatpak/app/org.mozilla.firefox/current/active/files/lib/firefox"]
+LINUX_CANDIDATES = ["/usr/lib/firefox", "/usr/lib/firefox-esr", "/opt/firefox"]
+# Root features run only where autoconfig has been tried; snap and flatpak get profile features.
+NO_AUTOCONFIG = ("snap", "flatpak")
+# Packaged Firefox: its per-user folder (from HOME), which holds its profiles, and where its
+# Firefox runs from as compatibility.ini records it.
+# - snap: canonical/firefox-snap snapcraft.yaml sets HOME=$SNAP_USER_COMMON (~/snap/firefox/common)
+#   and MOZ_LEGACY_HOME=1, so profiles stay in that HOME's .mozilla/firefox.
+# - flatpak: Mozilla's python/mozbuild/mozbuild/repackaging/flatpak.py persists .mozilla and its
+#   launcher runs /app/lib/firefox/firefox; flatpak sets XDG_CONFIG_HOME to ~/.var/app/<id>/config,
+#   where Firefox 147+ puts new profiles when there is no legacy folder.
+PACKAGED = {
+    "snap": (Path("snap", "firefox"), Path("/snap/firefox/current/usr/lib/firefox")),
+    "flatpak": (Path(".var", "app", "org.mozilla.firefox"), Path("/app/lib/firefox")),
+}
+
+
+def packaged_home(kind: str) -> Path:
+    """The snap's or flatpak's per-user folder."""
+    return Path.home() / PACKAGED[kind][0]
+
+
+def packaged_install_dir(profile: Path) -> Path | None:
+    """Where the snap or flatpak Firefox runs from, when `profile` is in its per-user folder."""
+    for kind, (_, runs_from) in PACKAGED.items():
+        if profile.absolute().is_relative_to(packaged_home(kind)):
+            return runs_from
+    return None
 
 
 class PrivilegedCommandError(Exception):
@@ -70,7 +95,7 @@ def running_firefox() -> bool:
 @dataclass
 class Install:
     path: Path
-    kind: str            # deb, tarball, flatpak, snap, macos, windows
+    kind: str            # deb, rpm, tarball, flatpak, snap, macos, windows
     config_dir: Path     # where mozilla.cfg lives
 
     @property
@@ -83,7 +108,7 @@ class Install:
 
     @property
     def supports_autoconfig(self) -> bool:
-        return self.kind != "snap"
+        return self.kind not in NO_AUTOCONFIG
 
     def version(self):
         for ini in (self.path / "application.ini", self.config_dir / "application.ini"):
@@ -113,25 +138,32 @@ def default_install_candidates(platform: str) -> list:
     return [Path(c) for c in LINUX_CANDIDATES]
 
 
+def install_kind(path: Path, platform: str) -> str:
+    """deb, rpm, tarball, snap, flatpak, macos or windows, from where Firefox is installed."""
+    posix = path.as_posix().lower()
+    if "/snap/" in posix + "/" or posix.startswith("snap/"):
+        return "snap"
+    flatpak_inside = PACKAGED["flatpak"][1].as_posix()
+    if "/flatpak/app/org.mozilla.firefox/" in posix or (posix + "/").startswith(flatpak_inside + "/"):
+        return "flatpak"
+    if platform == "macos" or posix.endswith(".app"):
+        return "macos"
+    if platform == "windows":
+        return "windows"
+    if "/usr/lib/" in posix + "/":
+        return "deb"
+    if "/usr/lib64/" in posix + "/":
+        return "rpm"
+    return "tarball"
+
+
 def detect_install(path: Path | None, platform: str) -> Install | None:
     if path is None:
         found = [c for c in default_install_candidates(platform) if c.is_dir()]
         if not found:
             return None
         path = found[0]
-    posix = path.as_posix().lower()
-    if "/snap/" in posix + "/" or posix.startswith("snap/"):
-        kind = "snap"
-    elif "flatpak" in posix or "org.mozilla.firefox" in posix:
-        kind = "flatpak"
-    elif platform == "macos" or posix.endswith(".app"):
-        kind = "macos"
-    elif platform == "windows":
-        kind = "windows"
-    elif "/usr/lib/" in posix + "/":
-        kind = "deb"
-    else:
-        kind = "tarball"
+    kind = install_kind(path, platform)
     config_dir = path / "Contents" / "Resources" if kind == "macos" and path.suffix == ".app" else path
     return Install(path, kind, config_dir)
 

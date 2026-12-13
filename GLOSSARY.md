@@ -12,6 +12,9 @@ _Avoid_: tweak, plugin, module
 A feature that needs a script next to Firefox's program files, and so may need elevated rights.
 _Avoid_: autoconfig feature
 
+**Profile feature**:
+A feature written wholly into the profile, so it runs with any Firefox install. Snap and flatpak Firefox get these only.
+
 **Preset**:
 A named, shipped set of features and option values that a config starts from.
 

@@ -52,6 +52,12 @@ macOS, `%APPDATA%\firefox-custom` on Windows). A bare `install` applies them all
 instance after an upgrade; edit one by hand, then run `install`. A config whose profile
 folder is not in `profiles.ini` is skipped (pass `--profile <its path>`).
 
+On Linux, profiles are looked for wherever Firefox keeps them: `~/.mozilla/firefox`,
+`~/.config/mozilla/firefox` (Firefox 147+, or under `$XDG_CONFIG_HOME`), the snap's
+`~/snap/firefox/common/.mozilla/firefox` and the flatpak's `~/.var/app/org.mozilla.firefox`.
+The profile list says which Firefox each one last ran with; `--firefox-dir` looks in one
+folder only.
+
 A config lists only where the profile differs from its preset. `configure` starts from the
 profile's config and keeps what it does not ask about (`[prefs]`, `feature_dirs`, `extends`,
 advanced option values); it drops comments, and keeps the previous file as `.bak`. When an
@@ -100,8 +106,9 @@ says which root features are running and what to run about each problem, most of
   folder is not writable. Do not run firefox-custom itself with `sudo`: it refuses.
   If that step fails, the profile part stays installed and re-running `install`
   finishes the job. On Windows, run from an administrator terminal. Pass
-  `--no-autoconfig` to skip it. **Snap Firefox does not support autoconfig**. The Firefox
-  install is the one the profile last ran with; `--install-dir` overrides it.
+  `--no-autoconfig` to skip it. **Snap and flatpak Firefox get the profile features
+  only**: root features are skipped, with a message. The Firefox install is the one the
+  profile last ran with; `--install-dir` overrides it.
 - **Uninstall** restores replaced files exactly and takes the prefs it set out of
   `prefs.js` (with Firefox closed).
 - **Shared files.** One `mozilla.cfg` serves every profile of a Firefox install: an

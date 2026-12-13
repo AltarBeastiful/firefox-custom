@@ -26,8 +26,14 @@ def fail(message, code: int = 1) -> int:
     return code
 
 
-def firefox_dir(args) -> Path:
-    return Path(args.firefox_dir) if args.firefox_dir else ff_profiles.default_firefox_dir()
+def firefox_dirs(args) -> list[Path]:
+    """The folders to look for profiles.ini in: --firefox-dir, else every usual one."""
+    return [Path(args.firefox_dir)] if args.firefox_dir else ff_profiles.firefox_dirs()
+
+
+def listings(args) -> str:
+    """The profiles.ini files looked in, for messages: the one --firefox-dir names, or any."""
+    return str(Path(args.firefox_dir) / "profiles.ini") if args.firefox_dir else "any profiles.ini"
 
 
 def is_customized(profile) -> bool:
@@ -57,19 +63,19 @@ def pick_profiles(args):
     if named is not None:
         return named
     if sys.stdin.isatty():
-        return ff_profiles.choose(firefox_dir(args), is_customized)
-    return ff_profiles.select(firefox_dir(args), "default")
+        return ff_profiles.choose(firefox_dirs(args), is_customized)
+    return ff_profiles.select(firefox_dirs(args), "default")
 
 
 def given_profiles(args):
     """The profiles named on the command line (--all-profiles, --profile, --interactive), else None."""
-    ffdir = firefox_dir(args)
+    dirs = firefox_dirs(args)
     if args.all_profiles:
-        return ff_profiles.select_all(ffdir)
+        return ff_profiles.select_all(dirs)
     if args.profile:
-        return ff_profiles.select(ffdir, args.profile)
+        return ff_profiles.select(dirs, args.profile)
     if args.interactive:
-        return ff_profiles.choose(ffdir, is_customized)
+        return ff_profiles.choose(dirs, is_customized)
     return None
 
 
@@ -91,9 +97,9 @@ def given_config_jobs(args, targets) -> list:
             print(f"note: ignored profile = {json.dumps(named)} in {args.config}: "
                   "the profiles named on the command line are used")
     elif named is None and sys.stdin.isatty():
-        targets = ff_profiles.choose(firefox_dir(args), is_customized)
+        targets = ff_profiles.choose(firefox_dirs(args), is_customized)
     else:
-        targets = ff_profiles.select(firefox_dir(args), named or "default")
+        targets = ff_profiles.select(firefox_dirs(args), named or "default")
     source = Path(args.config).resolve()
     return [Job(t, config, source, f"Copied from {source} by firefox-custom install") for t in targets]
 
@@ -107,7 +113,7 @@ def configured_jobs(args, targets) -> list:
     for folder in folders:
         if folder not in listed:
             print(f"note: skipped {profile_config_path(folder)}: no profile folder {folder} in "
-                  f"{firefox_dir(args) / 'profiles.ini'} (pass --profile <its path>)")
+                  f"{listings(args)} (pass --profile <its path>)")
     jobs = [saved_job(listed[f]) for f in folders if f in listed]
     if folders and not jobs:
         raise ff_profiles.ProfileError("no configured profile is in profiles.ini; pass --profile, "
@@ -131,7 +137,7 @@ def saved_job(profile) -> Job:
 def wizard_jobs(args, targets) -> list:
     """Ask for the profile first (unless named), then the wizard's questions."""
     if targets is None:
-        targets = ff_profiles.choose(firefox_dir(args), is_customized, sys.stdin)
+        targets = ff_profiles.choose(firefox_dirs(args), is_customized, sys.stdin)
     current, source = dict(wizard.NEW_CONFIG), Path.cwd()
     saved = profile_config_path(targets[0].path.name) if len(targets) == 1 else None
     if saved and saved.is_file():  # several targets: none has a config yet
@@ -444,7 +450,7 @@ def recorded_firefox(profile: Path, args):
 def listed_profiles(args) -> list:
     """This OS user's profiles: those in profiles.ini whose folder exists."""
     try:
-        return [p for p in ff_profiles.list_profiles(firefox_dir(args)) if p.path.is_dir()]
+        return [p for p in ff_profiles.find_profiles(firefox_dirs(args)) if p.path.is_dir()]
     except ff_profiles.ProfileError:
         return []
 
@@ -544,8 +550,8 @@ def print_problems(problems: list) -> None:
 
 def print_autoconfig(firefox) -> None:
     if firefox is not None:
-        if firefox.kind == "snap":
-            print("autoconfig: unavailable (snap)")
+        if not firefox.supports_autoconfig:
+            print(f"autoconfig: unavailable ({firefox.kind})")
         elif system.is_ours(firefox.cfg):
             print(f"autoconfig: installed in {firefox.config_dir} ({firefox.kind})")
         else:
@@ -578,7 +584,7 @@ def add_profile_options(p) -> None:
     p.add_argument("--all-profiles", action="store_true", help="act on every profile")
     p.add_argument("--interactive", action="store_true", help="choose the profile from a list")
     p.add_argument("--install-dir", help="Firefox install directory (autoconfig layer)")
-    p.add_argument("--firefox-dir", help="Firefox config folder holding profiles.ini (default: per platform)")
+    p.add_argument("--firefox-dir", help="Firefox config folder holding profiles.ini (default: every usual one)")
 
 
 def add_install_options(p) -> None:
@@ -600,7 +606,7 @@ def main(argv=None) -> int:
     p.add_argument("--profile", help="'default', a profile name, or a profile folder path "
                    "(default: choose from a list)")
     p.add_argument("--install-dir", help="Firefox install directory (autoconfig layer)")
-    p.add_argument("--firefox-dir", help="Firefox config folder holding profiles.ini (default: per platform)")
+    p.add_argument("--firefox-dir", help="Firefox config folder holding profiles.ini (default: every usual one)")
     add_install_options(p)
     p.set_defaults(func=configure, config=None, all_profiles=False, interactive=False)
     p = sub.add_parser("docs", help="write the feature catalogue (Markdown) from manifests")
