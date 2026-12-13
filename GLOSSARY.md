@@ -16,7 +16,7 @@ _Avoid_: autoconfig feature
 A named, shipped set of features and option values that a config starts from.
 
 **Config**:
-A person's choices: which features, with which option values, for which profile.
+A person's choices for a profile: which features, with which option values.
 _Avoid_: settings, preferences
 
 **Profile**:
