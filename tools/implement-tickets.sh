@@ -7,8 +7,10 @@
 #   CLAUDE_ARGS="..."  extra arguments for claude, e.g. "--permission-mode auto"
 #
 # For each ticket not yet "Status: done", it starts Claude in an hc terminal named
-# "implementer" (watch it with `hc attach implementer`), sends
-# /mattpocock-skills:implement <ticket>, and waits. When Claude asks for permission, a
+# "implementer" (watch it with `hc attach implementer`) with
+# /mattpocock-skills:implement <ticket> as its first prompt, and waits. The command is given
+# on claude's command line, not with `hc send`: a sent one arrives as pasted text, and Claude
+# Code refuses to run a slash command from a paste. When Claude asks for permission, a
 # desktop notification says so: answer in that terminal and the script carries on. After
 # each ticket it checks that a commit was made and the ticket says "Status: done", and
 # stops otherwise, leaving Claude open. Re-running resumes at the first ticket not done.
@@ -108,11 +110,6 @@ finish_agent() {
 for ticket in "${pending[@]}"; do
   echo "== $ticket"
   before=$(git rev-parse HEAD)
-  # shellcheck disable=SC2086  # CLAUDE_ARGS is split into arguments on purpose
-  hc run --bg --json --name "$AGENT" --no-parent --no-notify --cwd "$PWD" -- claude ${CLAUDE_ARGS:-} >/dev/null
-  for _ in $(seq 30); do [[ $(state) == idle ]] && break; sleep 2; done
-  [[ $(state) == idle ]] || stop "Claude did not start for $ticket"
-
   note=$(note_of "$ticket")
   previous=$(latest_note)
   prompt="/mattpocock-skills:implement $ticket"
@@ -123,9 +120,17 @@ When the work is committed, change the ticket's first line to \`Status: done\`. 
 handoff note to $note (it is not committed): what you did, what surprised you or differs from the
 ticket, and what the next tickets should know."
   mkdir -p "$NOTES"
-  hc send "$AGENT" "$prompt" --wait --timeout 600 >/dev/null 2>&1 || true
+  # shellcheck disable=SC2086  # CLAUDE_ARGS is split into arguments on purpose
+  hc run --bg --json --name "$AGENT" --no-parent --no-notify --cwd "$PWD" \
+    -- claude ${CLAUDE_ARGS:-} "$prompt" >/dev/null
+  # Until it takes up the prompt it is idle, which settle would read as finished.
+  for _ in $(seq 60); do [[ $(state) == idle || $(state) == unknown ]] || break; sleep 2; done
+  [[ $(state) == idle ]] && stop "Claude did not take up $ticket"
   settle "$ticket"
-  hc read "$AGENT" --lines 400 > "${note%.md}.screen.txt" 2>/dev/null || true
+  screen="${note%.md}.screen.txt"
+  hc read "$AGENT" --lines 400 > "$screen" 2>/dev/null || true
+  grep -q "couldn't run /mattpocock-skills:implement" "$screen" \
+    && stop "Claude refused to run /mattpocock-skills:implement for $ticket"
 
   [[ -f $note ]] || echo "warning: no handoff note at $note" >&2
   if [[ $(git rev-parse HEAD) == "$before" ]] || ! is_done "$ticket"; then
