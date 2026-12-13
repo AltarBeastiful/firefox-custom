@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .config import ConfigError, feature_search_dirs, pref_line, resolve_features, resolve_options
-from .manifest import ManifestError, load_feature, option_value_error, tested_covers
+from .manifest import ManifestError, choice_folder, load_feature, option_value_error, tested_covers
 from . import assets as ff_assets
 from . import profiles as ff_profiles
 from . import system
@@ -335,7 +335,7 @@ def payloads(folder: Path, manifest: dict, values: dict, filename: str) -> list:
     """
     declared = manifest.get("options", {})
     paths = [folder / filename]
-    paths += [folder / "options" / name / values[name] / filename
+    paths += [choice_folder(folder, name, values[name]) / filename
               for name, opt in declared.items() if opt["type"] == "enum"]
     texts = []
     for path in paths:

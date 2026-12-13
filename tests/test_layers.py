@@ -18,9 +18,9 @@ conflicts = []
 
 class LayerCase(CliTestCase):
     def feature(self, fid, files=None, platforms='["linux", "windows", "macos"]', root="false",
-                tested='["161.0"]'):
+                tested='["161.0"]', extra=""):
         self.sandbox.write(f"feats/{fid}/manifest.toml",
-                           MANIFEST.format(id=fid, platforms=platforms, root=root, tested=tested))
+                           MANIFEST.format(id=fid, platforms=platforms, root=root, tested=tested) + extra)
         for name, text in (files or {}).items():
             self.sandbox.write(f"feats/{fid}/{name}", text)
 
@@ -452,3 +452,36 @@ class RestoreTests(LayerCase):
         self.install(["a"])
         self.cmd("uninstall")
         self.assertEqual(["firefox-custom-backups", "user.js"], sorted(p.name for p in self.sandbox.profile.iterdir()))
+
+
+MODE_OPTION = '[options.mode]\ntype = "enum"\nchoices = ["x"]\ndefault = "x"\n'
+
+
+class RootFlagTests(LayerCase):
+    def rejected(self, fid="a"):
+        result = self.install([fid])
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn(f"{fid}: field 'root'", result.stderr)
+        self.assertFalse(self.css.exists())
+
+    def test_root_without_a_script_is_rejected(self):
+        self.feature("a", {"chrome.css": "#a {}\n"}, root="true")
+        self.rejected()
+
+    def test_a_script_without_root_is_rejected(self):
+        self.feature("a", {"chrome.css": "#a {}\n", "autoconfig.js": "// a\n"})
+        self.rejected()
+
+    def test_a_script_under_options_counts(self):
+        self.feature("a", {"options/mode/x/autoconfig.js": "// x\n"}, root="true", extra=MODE_OPTION)
+        result = self.install(["a"])
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn("// x", self.cfg.read_text(encoding="utf-8"))
+
+    def test_a_script_under_options_without_root_is_rejected(self):
+        self.feature("a", {"options/mode/x/autoconfig.js": "// x\n"}, extra=MODE_OPTION)
+        self.rejected()
+
+    def test_a_script_no_declared_choice_selects_does_not_count(self):
+        self.feature("a", {"options/mode/y/autoconfig.js": "// y\n"}, root="true", extra=MODE_OPTION)
+        self.rejected()

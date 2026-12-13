@@ -52,6 +52,7 @@ class DocsTests(CliTestCase):
     def make_demo(self):
         self.sandbox.write("features/demo-visual/manifest.toml", VISUAL)
         self.sandbox.write("features/demo-visual/chrome.css", "a {}")
+        self.sandbox.write("features/demo-visual/autoconfig.js", "")
         self.sandbox.write("features/demo-prefs/manifest.toml", PREFS)
         self.sandbox.write("features/demo-prefs/prefs.js", "")
 

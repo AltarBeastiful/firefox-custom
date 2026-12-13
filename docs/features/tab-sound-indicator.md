@@ -7,7 +7,7 @@ A small non-clickable sound icon on tabs playing audio, replacing the favicon wh
 - Id: `tab-sound-indicator`
 - Category: tabs
 - Platforms: Linux, macOS, Windows
-- Root: yes. Needs the root layer (autoconfig, installed with elevated rights).
+- Root: no. Works from the profile alone, no root needed.
 - Enabled by default: yes
 - Tested Firefox versions: 161.0
 

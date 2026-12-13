@@ -47,6 +47,11 @@ class Feature:
     manifest: dict
 
 
+def choice_folder(folder: Path, option: str, choice: str) -> Path:
+    """Where the payload files of one enum option choice live."""
+    return folder / "options" / option / choice
+
+
 def load_feature(folder: Path) -> Feature:
     path = folder / "manifest.toml"
     try:
@@ -80,6 +85,14 @@ def load_feature(folder: Path) -> Feature:
         raise ManifestError(f"{folder.name}: field 'options' must be a table")
     for name, opt in data.get("options", {}).items():
         check_option(folder, name, opt)
+    scripts = [folder / "autoconfig.js"]
+    scripts += [choice_folder(folder, name, choice) / "autoconfig.js"
+                for name, opt in data.get("options", {}).items() if opt["type"] == "enum"
+                for choice in opt["choices"]]
+    scripted = any(path.exists() for path in scripts)
+    if data["root"] != scripted:
+        raise ManifestError(f"{folder.name}: field 'root' must be {str(scripted).lower()}: "
+                            f"the feature has {'an' if scripted else 'no'} autoconfig.js")
     return Feature(id=data["id"], folder=folder, manifest=data)
 
 

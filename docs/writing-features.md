@@ -28,7 +28,7 @@ title = "Short title"
 description = "One sentence on what changes, as seen by the user."
 category = "tabs"              # tabs, menus, address bar, toolbar, colors, keyboard, new tab, privacy, startup
 platforms = ["linux", "windows", "macos"]
-root = false                   # true when it needs the autoconfig (root) layer
+root = false                   # true exactly when the feature has an autoconfig.js
 default = true                 # on by default in the wizard
 tested_versions = ["161.0"]    # Firefox versions it was verified on; others get a warning
                                 # entries: "161" or "161.0" (any 161.x), or "160-165" (inclusive majors)
@@ -40,6 +40,10 @@ assets = ["srgb-gamma22-firefox.icc"]   # optional: generated files the feature 
 
 All fields up to `conflicts` are required. An invalid manifest stops the command with
 a message naming the feature and the field.
+
+`root` is `true` exactly when the feature has an `autoconfig.js`, either its own or under
+`options/<option>/<choice>/`. A script with `root = false`, or `root = true` without one,
+is an invalid manifest.
 
 ## Options
 
