@@ -158,8 +158,10 @@ class LearnedTopResultTests(AddressBarBase):
         # tests/matching/cases.json) ...
         for needle in ("moz_inputhistory", "i.input BETWEEN :typed", "chooseCompletion",
                        "title COLLATE NOCASE BETWEEN", "COUNT(DISTINCT v.visit_date",
-                       "o.host BETWEEN", "threshold: THRESHOLD", "const THRESHOLD = 2;",
-                       "minChars: 3", "minVisits: 10", "minDays: 3", "prefixPicks: 3", "ratio: 2",
+                       "o.host BETWEEN", "threshold: THRESHOLD", 'const THRESHOLD = option("threshold");',
+                       'minChars: option("min_chars")', 'minVisits: option("min_visits")',
+                       'minDays: option("min_days")', 'prefixPicks: option("prefix_picks")',
+                       'ratio: option("ratio")', "firefox-custom.learned-top-result.${name}",
                        "manager.providers.unshift", "heuristic: true",
                        "TAB_SWITCH", "getOpenTabUrls"):
             self.assertIn(needle, self.cfg)
@@ -191,12 +193,12 @@ class LearnedTopResultTests(AddressBarBase):
         for needle in ("onEngagement", "addToInputHistory"):
             self.assertIn(needle, self.cfg)
 
-    def test_threshold_option_is_substituted(self):
+    def test_threshold_option_is_a_pref_the_script_reads(self):
         cfg = self.sandbox.write("config.toml", "[features]\nlearned-top-result = true\n" + learned_options(threshold=3))
         result = self.sandbox.run("install", "--config", str(cfg), "--profile", str(self.sandbox.profile),
                                   "--install-dir", str(self.sandbox.install_dir))
         self.assertEqual(0, result.returncode, result.stderr)
-        self.assertIn("const THRESHOLD = 3;", self.cfg)
+        self.assertIn('user_pref("firefox-custom.learned-top-result.threshold", "3");', self.user_js)
 
     def test_script_is_valid_javascript(self):
         node = shutil.which("node")

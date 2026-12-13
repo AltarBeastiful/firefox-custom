@@ -11,6 +11,11 @@ from firefox_custom import record, system
 PREF = 'user_pref("ui.key.menuAccessKeyFocuses", false);'
 
 
+def behind_switch(fid, js):
+    """A script as mozilla.cfg holds it: run only where the feature switch is true."""
+    return f'if (Services.prefs.getBoolPref("firefox-custom.{fid}.enabled", false)) {{\n{js}\n}}\n'
+
+
 class RecordCase(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -156,15 +161,57 @@ class SharedFilesTests(RecordCase):
         other.mkdir()
         record.apply(other, self.scripted(mine="// from my own feature_dirs\n"), self.firefox())
         self.apply(self.scripted(a="// a\n"))
-        self.assertIn("// ===== feature: mine =====\n// from my own feature_dirs\n", self.cfg())
-        self.assertIn("// ===== feature: a =====\n// a\n", self.cfg())
+        self.assertIn("// ===== feature: mine =====\n" + behind_switch("mine", "// from my own feature_dirs"), self.cfg())
+        self.assertIn("// ===== feature: a =====\n" + behind_switch("a", "// a"), self.cfg())
 
     def test_a_script_of_a_feature_this_install_has_is_replaced_with_this_version(self):
         self.apply(self.scripted(a="// old a\n", b="// b\n"))
         self.apply(self.scripted(a="// new a\n"))
         self.assertEqual(system.CFG_MARK + "\n" + system.CFG_FORMAT_LINE + "\n"
-                         "// ===== feature: a =====\n// new a\n"
-                         "// ===== feature: b =====\n// b\n", self.cfg())
+                         "// ===== feature: a =====\n" + behind_switch("a", "// new a") +
+                         "// ===== feature: b =====\n" + behind_switch("b", "// b"), self.cfg())
+
+    def test_each_script_runs_only_where_its_feature_switch_is_true(self):
+        plan = self.scripted(a="// a\n")
+        plan.features["a"] = {"size": 2.5, "word": "hi"}
+        self.apply(plan)
+        self.assertIn(behind_switch("a", "// a"), self.cfg())
+        self.assertIn('// feature switches and option values\n'
+                      'user_pref("firefox-custom.a.enabled", true);\n'
+                      'user_pref("firefox-custom.a.size", "2.5");\n'
+                      'user_pref("firefox-custom.a.word", "hi");\n', self.read("user.js"))
+
+    def test_a_switch_turned_on_before_is_false_once_its_feature_is_gone(self):
+        self.apply(self.scripted(a="// a\n", b="// b\n"))
+        self.apply(self.scripted(a="// a\n"))
+        self.assertIn('user_pref("firefox-custom.a.enabled", true);\n'
+                      'user_pref("firefox-custom.b.enabled", false);\n', self.read("user.js"))
+
+    def test_a_switch_turned_on_before_is_still_turned_off_after_a_failed_write(self):
+        self.apply(self.scripted(a="// a\n", b="// b\n"))
+        user_js = self.profile / "user.js"
+        text = user_js.read_text(encoding="utf-8")
+        user_js.unlink()
+        user_js.mkdir()  # user.js cannot be read or written; the record still can
+        with self.assertRaises(OSError):
+            self.apply(self.scripted(a="// a\n"))
+        user_js.rmdir()
+        user_js.write_text(text, encoding="utf-8")
+        self.apply(self.scripted(a="// a\n"))
+        self.assertIn('user_pref("firefox-custom.b.enabled", false);\n', self.read("user.js"))
+
+    def test_without_autoconfig_every_switch_is_false(self):
+        self.apply(self.scripted(a="// a\n"))
+        self.apply(self.scripted(a="// a\n"), autoconfig=False)
+        self.assertIn('user_pref("firefox-custom.a.enabled", false);\n', self.read("user.js"))
+        self.assertNotIn("firefox-custom.a.enabled\", true", self.read("user.js"))
+
+    def test_uninstall_takes_the_switches_out_of_prefs_js(self):
+        self.apply(self.scripted(a="// a\n"))
+        (self.profile / "prefs.js").write_text('user_pref("firefox-custom.a.enabled", true);\n'
+                                               'user_pref("other", 1);\n', encoding="utf-8")
+        record.remove(self.profile, self.firefox())
+        self.assertEqual('user_pref("other", 1);\n', self.read("prefs.js"))
 
     def test_shared_files_stay_while_another_profile_is_customized(self):
         other = self.root / "other"

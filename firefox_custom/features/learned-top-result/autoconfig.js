@@ -7,7 +7,7 @@
 //  - pages picked for exactly the typed text, or for a text it is the start of
 //    ("mu" for "music"), moz_inputhistory;
 //  - pages whose title or host starts with the text and that are a habit: at
-//    least {{min_visits}} visits over at least {{min_days}} different days;
+//    least min_visits visits over at least min_days different days;
 // and only when one clearly beats the others. It is completed inline (the rest
 // selected) and shown as "title - domain". The search stays one arrow-down away.
 
@@ -145,15 +145,18 @@ try {
     };
     // </matcher>
 
-    const THRESHOLD = {{threshold}};
+    // Option values, from the profile's user.js (set by the installer from the config).
+    const option = name =>
+      Number(Services.prefs.getStringPref(`firefox-custom.learned-top-result.${name}`));
+    const THRESHOLD = option("threshold");
     const CFG = {
       threshold: THRESHOLD,
-      minChars: {{min_chars}},
+      minChars: option("min_chars"),
       minCharsLearned: 2,
-      minVisits: {{min_visits}},
-      minDays: {{min_days}},
-      prefixPicks: {{prefix_picks}},
-      ratio: {{ratio}},
+      minVisits: option("min_visits"),
+      minDays: option("min_days"),
+      prefixPicks: option("prefix_picks"),
+      ratio: option("ratio"),
       exactRatio: 1.5,
       daysPerUse: 4,
       daysCap: 30,

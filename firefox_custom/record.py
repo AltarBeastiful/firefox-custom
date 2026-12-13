@@ -9,7 +9,7 @@ import configparser
 import json
 import os
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
 
@@ -377,7 +377,8 @@ def _add_scripts(firefox: system.Install | None, scripts: list, profile: Path) -
             system.warn(f"{path} exists and is not ours; root features skipped")
             return False
     kept = system.cfg_scripts(_read_text(firefox.cfg) or "")
-    targets = {firefox.cfg: system.render_cfg(system.merge_scripts(kept, scripts)),
+    switched = [(fid, _behind_switch(fid, js)) for fid, js in scripts]
+    targets = {firefox.cfg: system.render_cfg(system.merge_scripts(kept, switched)),
                firefox.loader: system.LOADER}
     for path, text in targets.items():
         old = _read_text(path)
@@ -399,6 +400,37 @@ def _remove_scripts(firefox: system.Install, profile: Path) -> None:
             system.remove_file(path)
 
 
+# ---- feature switches
+
+def feature_pref(fid: str, name: str = "enabled") -> str:
+    """A pref a root feature's script reads: its feature switch, or one of its option values."""
+    return f"firefox-custom.{fid}.{name}"
+
+
+def _switch_lines(plan: Plan, autoconfig: bool, switched_on: list) -> list:
+    """The switch of each feature with a script, and its option values when it is on.
+
+    The switches are false without `autoconfig`. A switch turned on by an earlier install and
+    not in `plan` gets an explicit false: Firefox keeps a line removed from user.js in prefs.js.
+    """
+    switches = {fid: autoconfig for fid, _ in plan.scripts}
+    for fid in switched_on:
+        switches.setdefault(fid, False)
+    lines = ["// feature switches and option values"] if switches else []
+    for fid, on in switches.items():
+        lines.append(f"user_pref({json.dumps(feature_pref(fid))}, {'true' if on else 'false'});")
+        if on:
+            lines += [f"user_pref({json.dumps(feature_pref(fid, name))}, {json.dumps(str(value))});"
+                      for name, value in plan.features.get(fid, {}).items()]
+    return lines
+
+
+def _behind_switch(fid: str, js: str) -> str:
+    """A script that runs only where its feature switch is true."""
+    return (f"if (Services.prefs.getBoolPref({json.dumps(feature_pref(fid))}, false)) {{\n"
+            f"{js.rstrip(chr(10))}\n}}")
+
+
 # ---- the three operations
 
 def apply(profile: Path, plan: Plan, firefox: system.Install | None, autoconfig: bool = True,
@@ -412,9 +444,14 @@ def apply(profile: Path, plan: Plan, firefox: system.Install | None, autoconfig:
     """
     data = _load(profile) or {}
     changing = _Profile(profile, data)
+    was_on = data.get("switched_on", [])
+    switches = _switch_lines(plan, autoconfig, was_on)
+    # Until user.js holds their false lines, the switches turned on before stay listed.
+    switched_on = was_on
     in_cfg = False
     try:
-        changing.apply_files(plan)
+        changing.apply_files(replace(plan, pref_lines=[*plan.pref_lines, *switches]))
+        switched_on = list(dict.fromkeys(fid for fid, _ in plan.scripts)) if autoconfig else []
         _apply_shared_assets(plan.assets, others, profile)
         in_cfg = not plan.scripts
         if autoconfig:
@@ -429,6 +466,7 @@ def apply(profile: Path, plan: Plan, firefox: system.Install | None, autoconfig:
             "firefox": firefox and {"path": str(firefox.path), "kind": firefox.kind,
                                     "config_dir": str(firefox.config_dir)},
             "scripts_in_cfg": in_cfg,
+            "switched_on": switched_on,
         })
         _save(profile, data)
     found = inspect(profile)

@@ -309,7 +309,8 @@ def option_values(fid: str, manifest: dict, given: dict) -> dict:
 def payloads(folder: Path, manifest: dict, values: dict, filename: str) -> list:
     """Texts of one payload kind: the feature's file, then one per enum option choice.
 
-    Number and string options are substituted by name: `{{name}}` becomes the value.
+    Number and string options are substituted by name: `{{name}}` becomes the value. Not in
+    scripts: they read option values from prefs (record.feature_pref).
     """
     declared = manifest.get("options", {})
     paths = [folder / filename]
@@ -321,7 +322,7 @@ def payloads(folder: Path, manifest: dict, values: dict, filename: str) -> list:
             continue
         text = path.read_text(encoding="utf-8")
         for name, opt in declared.items():
-            if opt["type"] != "enum":
+            if opt["type"] != "enum" and filename != "autoconfig.js":
                 text = text.replace("{{" + name + "}}", str(values[name]))
         texts.append(text)
     return texts

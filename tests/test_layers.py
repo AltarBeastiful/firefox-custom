@@ -257,6 +257,69 @@ class AutoconfigTests(LayerCase):
         self.assertFalse(log.exists())
 
 
+class FeatureSwitchTests(LayerCase):
+    """Each root feature's script runs only in the profiles whose switch is true."""
+
+    def setUp(self):
+        super().setUp()
+        self.feature("a", {"autoconfig.js": JS}, root="true")
+        self.feature("b", {"autoconfig.js": "b();\n"}, root="true")
+        self.feature("p", {"chrome.css": "#p {}\n"})
+
+    @property
+    def user_js(self):
+        return (self.sandbox.profile / "user.js").read_text(encoding="utf-8")
+
+    def test_an_enabled_root_feature_is_switched_on_and_its_script_runs_behind_it(self):
+        result = self.install(["a", "p"])
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn('user_pref("firefox-custom.a.enabled", true);', self.user_js)
+        self.assertIn('if (Services.prefs.getBoolPref("firefox-custom.a.enabled", false)) {\n' + JS + "}\n",
+                      self.cfg.read_text(encoding="utf-8"))
+
+    def test_a_root_feature_turned_off_is_switched_off_explicitly(self):
+        self.install(["a", "b"])
+        result = self.install(["a", "p"])
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn('user_pref("firefox-custom.a.enabled", true);', self.user_js)
+        self.assertIn('user_pref("firefox-custom.b.enabled", false);', self.user_js)
+        self.assertNotIn("firefox-custom.p.enabled", self.user_js)
+        self.assertIn("b();", self.cfg.read_text(encoding="utf-8"))  # other profiles may use it
+
+    def test_option_values_of_a_switched_on_feature_are_prefs(self):
+        self.feature("o", {"autoconfig.js": "o();\n"}, root="true", extra=OPTIONS)
+        result = self.install(["o"], config_extra="[options.o]\nsize = 2.5\nword = \"hi\"\n")
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn('user_pref("firefox-custom.o.size", "2.5");', self.user_js)
+        self.assertIn('user_pref("firefox-custom.o.word", "hi");', self.user_js)
+
+    def test_autoconfig_false_switches_every_root_feature_off(self):
+        self.install(["a"])
+        result = self.install(["a"], config_extra="autoconfig = false\n")
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn('user_pref("firefox-custom.a.enabled", false);', self.user_js)
+        self.assertNotIn('user_pref("firefox-custom.a.enabled", true);', self.user_js)
+
+    def test_a_script_using_option_substitution_is_refused(self):
+        self.feature("o", {"autoconfig.js": "o({{size}});\n"}, root="true", extra=OPTIONS)
+        result = self.install(["o"], config_extra="[options.o]\nsize = 2\nword = \"hi\"\n")
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("firefox-custom.o.size", result.stderr)
+
+
+OPTIONS = """
+[options.size]
+type = "number"
+description = "Size."
+min = 1
+max = 10
+
+[options.word]
+type = "string"
+description = "Word."
+"""
+
+
 class PlatformTests(LayerCase):
     def test_unsupported_platform_feature_is_skipped_with_note(self):
         self.feature("w", {"chrome.css": "#w {}\n"}, platforms='["windows"]')

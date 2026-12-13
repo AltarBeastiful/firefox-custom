@@ -12,7 +12,7 @@ firefox_custom/features/my-feature/
   manifest.toml     required
   prefs.js          optional: user_pref lines, written to user.js
   chrome.css        optional: CSS, written to userChrome.css
-  autoconfig.js     optional: script for the root (autoconfig) layer
+  autoconfig.js     optional: script for the root (autoconfig) layer (see Scripts below)
   keys.json         optional: custom shortcuts, merged into customKeys.json
   options/<option>/<choice>/<same files>   optional: per-choice payloads of an enum option
 ```
@@ -71,8 +71,31 @@ naming the option, when an enabled feature has a value set in neither.
 
 - Enum options select files: the installer also reads `options/width/large/prefs.js`
   (and `chrome.css`, `autoconfig.js`, `keys.json`) after the feature's own file.
-- Number and string options are substituted by name: `{{delay}}` in a payload file
-  becomes the chosen value. String values must be a single line.
+- Number and string options are substituted by name: `{{delay}}` in `prefs.js` or
+  `chrome.css` becomes the chosen value. String values must be a single line.
+- Scripts (`autoconfig.js`) read option values from prefs instead, as described below;
+  `{{delay}}` in a script is an invalid manifest.
+
+## Scripts: feature switches and option prefs
+
+Firefox reads one `mozilla.cfg` for all profiles, but features are chosen per profile. So
+each script runs only in the profiles that enabled its feature: the installer puts every
+script in `mozilla.cfg` inside a check of its **feature switch**, the pref
+`firefox-custom.<id>.enabled` in the profile's `user.js`. A feature author writes nothing
+for this. The switch is `true` where the feature is enabled, and an explicit `false` where
+it was turned off or the config says `autoconfig = false` (Firefox keeps a line removed from
+`user.js` in `prefs.js`, so leaving it out would not turn it off).
+
+Each option value of an enabled feature with a script is the string pref
+`firefox-custom.<id>.<option>`, for every option type. Prefs hold no fractions, so a number
+comes as text; read it with `Number(...)`:
+
+```js
+const delay = Number(Services.prefs.getStringPref("firefox-custom.my-feature.delay"));
+```
+
+Prefs are readable when `mozilla.cfg` runs. Options are changed in the config, then `install`
+and a restart of Firefox; not in `about:config`: `user.js` sets the value again at every start.
 
 ## Assets
 

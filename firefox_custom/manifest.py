@@ -90,6 +90,14 @@ def load_feature(folder: Path) -> Feature:
                 for name, opt in data.get("options", {}).items() if opt["type"] == "enum"
                 for choice in opt["choices"]]
     scripted = any(path.exists() for path in scripts)
+    for path in (p for p in scripts if p.exists()):
+        text = path.read_text(encoding="utf-8")
+        for name in data.get("options", {}):
+            if "{{" + name + "}}" in text:
+                placeholder = "{{" + name + "}}"
+                raise ManifestError(f"{folder.name}: {path.relative_to(folder).as_posix()} uses "
+                                    f"{placeholder}; a script reads option values from prefs: "
+                                    f"firefox-custom.{data['id']}.{name}")
     if data["root"] != scripted:
         raise ManifestError(f"{folder.name}: field 'root' must be {str(scripted).lower()}: "
                             f"the feature has {'an' if scripted else 'no'} autoconfig.js")

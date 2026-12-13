@@ -39,4 +39,17 @@ user_pref("gfx.wayland.color-management", true);
 // feature: toolbar-separator
 // feature: urlbar-results-style
 user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
+// feature switches and option values
+user_pref("firefox-custom.context-menus.enabled", true);
+user_pref("firefox-custom.address-bar-favicon.enabled", true);
+user_pref("firefox-custom.latest-favicon.enabled", true);
+user_pref("firefox-custom.pinned-tab-close.enabled", true);
+user_pref("firefox-custom.site-shortcuts.enabled", true);
+user_pref("firefox-custom.learned-top-result.enabled", true);
+user_pref("firefox-custom.learned-top-result.threshold", "2");
+user_pref("firefox-custom.learned-top-result.min_chars", "3");
+user_pref("firefox-custom.learned-top-result.min_visits", "10");
+user_pref("firefox-custom.learned-top-result.min_days", "3");
+user_pref("firefox-custom.learned-top-result.prefix_picks", "3");
+user_pref("firefox-custom.learned-top-result.ratio", "2");
 // END firefox-custom
