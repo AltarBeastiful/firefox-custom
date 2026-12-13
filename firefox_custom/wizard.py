@@ -102,32 +102,73 @@ def show_extensions() -> None:
             print(f"      {ext['note']}")
 
 
-def run(features_dir: Path, platform: str) -> dict:
-    """Ask about features, options and root steps; return the config (raises ConfigError on bad answers)."""
-    search = feature_search_dirs({}, Path.cwd(), features_dir)
+NEW_CONFIG = {"extends": "chrome-parity"}
+
+
+def run(features_dir: Path, platform: str, current: dict, source: Path) -> dict:
+    """Ask about features, options and root steps, starting from the `current` config; return the
+    new config, which keeps what is not asked and lists only differences from its preset
+    (raises ConfigError on bad answers). Relative `feature_dirs` are taken from `source`'s folder.
+    """
+    for key in ("features", "options"):
+        table = current.get(key, {})
+        if not isinstance(table, dict) or (key == "options" and
+                                           not all(isinstance(t, dict) for t in table.values())):
+            raise ConfigError(f"'{key}' in {source} must be a table of tables" if key == "options"
+                              else f"'features' in {source} must be a table")
+    search = feature_search_dirs(current, source, features_dir)
     manifests = available_features(search, platform)
-    preset = {"extends": "chrome-parity"}
-    on = resolve_features(preset)
+    on = resolve_features(current)
     selected = {m["id"] for m in manifests if on.get(m["id"])}
     show_features(manifests, selected)
     toggle(manifests, selected, ask("\nToggle features by number or id (space separated), Enter to keep: "))
     chosen = [m for m in manifests if m["id"] in selected]
-    preset_options = resolve_options(preset)
+    values = resolve_options(current)
     asked = {m["id"]: {name: opt for name, opt in m.get("options", {}).items() if not opt.get("advanced")}
              for m in chosen}
     if any(asked.values()):
         print("\nOptions (Enter keeps the value in brackets)")
-    options = {}
+    answers = {}
     for fid, declared in asked.items():
-        current = preset_options.get(fid, {})
-        answers = {name: ask_option(fid, name, opt, current.get(name)) for name, opt in declared.items()}
-        answers = {name: value for name, value in answers.items() if value is not None}
-        if answers:
-            options[fid] = answers
+        now = values.get(fid, {})
+        answers[fid] = {name: ask_option(fid, name, opt, now.get(name)) for name, opt in declared.items()}
     root_ids = [m["id"] for m in chosen if m["root"]]
-    autoconfig = True
+    autoconfig = current.get("autoconfig", True) is not False
     if root_ids:
         show_root_explanation(root_ids)
-        autoconfig = ask("Apply the autoconfig steps (needs root)? [Y/n]: ").lower() not in ("n", "no")
-    return {"extends": "chrome-parity", "autoconfig": autoconfig,
-            "features": {m["id"]: m["id"] in selected for m in manifests}, "options": options}
+        default = "Y/n" if autoconfig else "y/N"
+        answer = ask(f"Apply the autoconfig steps (needs root)? [{default}]: ").lower()
+        if answer:
+            autoconfig = answer not in ("n", "no")
+    features = dict(current.get("features", {}))
+    features.update({m["id"]: m["id"] in selected for m in manifests})
+    options = {fid: dict(table) for fid, table in current.get("options", {}).items()}
+    for fid, table in answers.items():
+        options.setdefault(fid, {}).update({k: v for k, v in table.items() if v is not None})
+    return differences(current, features, options, autoconfig)
+
+
+def differences(current: dict, features: dict, options: dict, autoconfig: bool) -> dict:
+    """`current` with these features, options and autoconfig, keeping only what its preset does not say."""
+    preset = {"extends": current["extends"]} if "extends" in current else {}
+    preset_on, preset_values = resolve_features(preset), resolve_options(preset)
+    config = {k: v for k, v in current.items() if k not in ("features", "options", "autoconfig")}
+    if not autoconfig:
+        config["autoconfig"] = False
+    features = {fid: on for fid, on in features.items() if not same(on, preset_on.get(fid, False))}
+    if features:
+        config["features"] = features
+    kept = {}
+    for fid, table in options.items():
+        given = preset_values.get(fid, {})
+        table = {name: v for name, v in table.items() if name not in given or not same(given[name], v)}
+        if table:
+            kept[fid] = table
+    if kept:
+        config["options"] = kept
+    return config
+
+
+def same(a, b) -> bool:
+    """Equal and of the same type (in TOML, true is not 1 and 2.0 is not 2)."""
+    return type(a) is type(b) and a == b

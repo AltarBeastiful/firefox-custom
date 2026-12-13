@@ -34,16 +34,19 @@ class WizardCase(CliTestCase):
 
 
 class WizardTests(WizardCase):
-    def test_accepting_every_default_installs_chrome_parity_and_writes_config(self):
+    def test_accepting_every_default_installs_chrome_parity_and_writes_only_the_preset(self):
         r = self.wizard("", "", "", "")
         self.assertEqual(0, r.returncode, r.stderr)
         self.assert_golden(self.default / "user.js", "chrome-parity.user.js")
         self.assertFalse((self.work / "user.js").exists())
-        config = self.written()
-        self.assertNotIn("profile", config)
-        self.assertTrue(config["features"]["context-menus"])
-        self.assertFalse(config["features"]["azerty-tab-shortcuts"])
-        self.assertEqual("larger", config["options"]["pinned-tab-width"]["width"])
+        self.assertEqual({"extends": "chrome-parity"}, self.written())
+
+    def test_the_written_config_lists_only_differences_from_its_preset(self):
+        r = self.wizard("azerty-tab-shortcuts alt-no-menu", "large", "n", "")
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertEqual({"extends": "chrome-parity", "autoconfig": False,
+                          "features": {"azerty-tab-shortcuts": True, "alt-no-menu": False},
+                          "options": {"pinned-tab-width": {"width": "large"}}}, self.written())
 
     def test_features_are_grouped_by_category_with_descriptions(self):
         r = self.wizard("", "", "", "")
@@ -92,7 +95,7 @@ class WizardTests(WizardCase):
         self.assertEqual(0, r.returncode, r.stderr)
         self.assertIn("Pinned tab width:", r.stdout)
         self.assertNotIn("min_visits", r.stdout)
-        self.assertNotIn("learned-top-result", self.written()["options"])
+        self.assertNotIn("options", self.written())
 
     def user_feature(self, options):
         self.sandbox.write("cfg/features/mine/manifest.toml",
@@ -126,7 +129,7 @@ class WizardTests(WizardCase):
         r = self.wizard("", "", "", "")
         self.assertIn("root", r.stdout)
         self.assertRegex(r.stdout, r"(?i)autoconfig")
-        self.assertTrue(self.written()["autoconfig"])
+        self.assertNotIn("autoconfig", self.written())
         self.assertTrue(self.cfg_file().exists())
 
     def test_declining_root_gives_a_profile_only_install(self):
@@ -157,7 +160,7 @@ class WizardTests(WizardCase):
         self.sandbox.env["FIREFOX_CUSTOM_PLATFORM"] = "windows"
         windows = self.wizard("", "", "", extra=("--no-autoconfig",), command="configure")
         self.assertNotIn("gamma22-colors", windows.stdout.split("Toggle")[0])
-        self.assertNotIn("gamma22-colors", self.written()["features"])
+        self.assertNotIn("features", self.written())
 
     def test_extension_recommendations_come_with_links_and_chrome_mask_note(self):
         out = self.wizard("", "", "", "").stdout
@@ -290,3 +293,125 @@ class PerProfileConfigTests(WizardCase):
         self.assertNotIn("Toggle", r.stdout)
         self.assertFalse((self.default / "user.js").exists())
         self.assertFalse(self.config_path.exists())
+
+
+class KeepsChoicesTests(WizardCase):
+    MINE = ('id = "mine"\ntitle = "T"\ndescription = "D"\ncategory = "tabs"\n'
+            'platforms = ["linux", "windows", "macos"]\nroot = false\n'
+            'tested_versions = ["161.0"]\nrequires = []\nconflicts = []\n')
+
+    def setUp(self):
+        super().setUp()
+        self.sandbox.write("mine-features/mine/manifest.toml", self.MINE)
+        self.sandbox.write("mine-features/mine/prefs.js", 'user_pref("mine.on", true);\n')
+
+    def save(self, text):
+        self.sandbox.write("cfg/profiles/abc.default-release.toml", text)
+
+    HAND_WRITTEN = (f'extends = "chrome-parity"\nfeature_dirs = ["{{dirs}}"]\n\n'
+                    '[features]\nmine = true\nalt-no-menu = false\n\n'
+                    '[options.learned-top-result]\nmin_visits = 20\n\n'
+                    '[prefs]\n"browser.startup.page" = 3\n')
+
+    def configure_with_enter(self):
+        return self.wizard(*[""] * 10, extra=("--profile", "default"), command="configure")
+
+    def installed(self):
+        files = [self.default / "user.js", self.default / "chrome" / "userChrome.css", self.cfg_file()]
+        return {f: f.read_text(encoding="utf-8") if f.exists() else None for f in files}
+
+    def test_enter_on_every_question_changes_nothing_installed_and_keeps_the_config(self):
+        self.save(self.HAND_WRITTEN.replace("{dirs}", str(self.sandbox.root / "mine-features")))
+        r = self.sandbox.run("install", "--firefox-dir", str(self.ff),
+                             "--install-dir", str(self.sandbox.install_dir))
+        self.assertEqual(0, r.returncode, r.stderr)
+        before = self.installed()
+        self.assertIn("mine.on", before[self.default / "user.js"])
+        r = self.configure_with_enter()
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertEqual(before, self.installed())
+        config = self.written()
+        self.assertEqual("chrome-parity", config["extends"])
+        self.assertEqual([str(self.sandbox.root / "mine-features")], config["feature_dirs"])
+        self.assertEqual({"mine": True, "alt-no-menu": False}, config["features"])
+        self.assertEqual({"learned-top-result": {"min_visits": 20}}, config["options"])
+        self.assertEqual({"browser.startup.page": 3}, config["prefs"])
+        self.assertNotIn("autoconfig", config)
+        bak = self.saved / "abc.default-release.toml.bak"
+        self.assertIn("alt-no-menu = false", bak.read_text(encoding="utf-8"))
+
+    def test_relative_feature_dirs_are_kept_working(self):
+        self.save(self.HAND_WRITTEN.replace("{dirs}", "../../mine-features"))
+        r = self.configure_with_enter()
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertRegex(r.stdout, r"\[x\][^\n]*mine")
+        self.assertIn("mine.on", (self.default / "user.js").read_text(encoding="utf-8"))
+        self.assertEqual([str(self.sandbox.root / "mine-features")], self.written()["feature_dirs"])
+
+    def test_enter_keeps_an_earlier_no_to_the_autoconfig_steps(self):
+        self.assertEqual(0, self.wizard("", "", "n", "").returncode)
+        r = self.configure_with_enter()
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertIn("[y/N]", r.stdout)
+        self.assertFalse(self.written()["autoconfig"])
+        self.assertFalse(self.cfg_file().exists())
+
+
+class PresetUpgradeTests(WizardCase):
+    def preset(self, *features):
+        self.sandbox.write("cfg/presets/mine.toml",
+                           "[features]\n" + "".join(f"{f} = true\n" for f in features))
+
+    def install(self):
+        return self.sandbox.run("install", "--firefox-dir", str(self.ff),
+                                "--install-dir", str(self.sandbox.install_dir))
+
+    def test_install_lists_features_the_preset_newly_turns_on_marking_root_ones(self):
+        self.preset("clean-new-tab")
+        self.sandbox.write("cfg/profiles/abc.default-release.toml",
+                           'extends = "mine"\n[features]\nweb-apps = true\n')
+        first = self.install()
+        self.assertEqual(0, first.returncode, first.stderr)
+        self.assertNotIn("newly", first.stdout)
+        self.preset("clean-new-tab", "alt-no-menu", "site-shortcuts")
+        r = self.install()
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertIn("preset mine newly turns on:", r.stdout)
+        self.assertRegex(r.stdout, r"\n  alt-no-menu\n")
+        self.assertRegex(r.stdout, r"\n  site-shortcuts \(needs root\)\n")
+        self.assertNotRegex(r.stdout, r"\n  (clean-new-tab|web-apps)")
+        self.assertIn("site-shortcuts", (self.sandbox.install_dir / "mozilla.cfg").read_text(encoding="utf-8"))
+
+    def test_a_preset_feature_that_conflicts_with_one_the_config_enables_is_left_off(self):
+        self.sandbox.write("cfg/features/mine/manifest.toml",
+                           'id = "mine"\ntitle = "T"\ndescription = "D"\ncategory = "tabs"\n'
+                           'platforms = ["linux"]\nroot = false\ntested_versions = ["161.0"]\n'
+                           'requires = []\nconflicts = ["alt-no-menu"]\n')
+        self.sandbox.write("cfg/features/mine/prefs.js", 'user_pref("mine.on", true);\n')
+        self.sandbox.write("cfg/profiles/abc.default-release.toml",
+                           'extends = "chrome-parity"\n[features]\nmine = true\n')
+        r = self.install()
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertIn("left off alt-no-menu from preset chrome-parity: it conflicts with mine, "
+                      "which your config turns on", r.stdout)
+        user_js = (self.default / "user.js").read_text(encoding="utf-8")
+        self.assertIn("mine.on", user_js)
+        self.assertNotIn("feature: alt-no-menu", user_js)
+
+    def test_features_the_config_itself_enables_still_must_not_conflict(self):
+        self.sandbox.write("cfg/features/mine/manifest.toml",
+                           'id = "mine"\ntitle = "T"\ndescription = "D"\ncategory = "tabs"\n'
+                           'platforms = ["linux"]\nroot = false\ntested_versions = ["161.0"]\n'
+                           'requires = []\nconflicts = ["alt-no-menu"]\n')
+        self.sandbox.write("cfg/profiles/abc.default-release.toml",
+                           '[features]\nmine = true\nalt-no-menu = true\n')
+        r = self.install()
+        self.assertNotEqual(0, r.returncode)
+        self.assertIn("conflicts with alt-no-menu", r.stderr)
+
+    def test_a_feature_table_that_is_not_a_table_is_a_config_error(self):
+        self.sandbox.write("cfg/profiles/abc.default-release.toml", 'extends = "chrome-parity"\nfeatures = 1\n')
+        r = self.wizard("", "", "", extra=("--profile", "default"), command="configure")
+        self.assertEqual(1, r.returncode)
+        self.assertIn("'features' in", r.stderr)
+        self.assertNotIn("Traceback", r.stderr)

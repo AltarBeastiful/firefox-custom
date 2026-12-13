@@ -52,6 +52,12 @@ macOS, `%APPDATA%\firefox-custom` on Windows). A bare `install` applies them all
 instance after an upgrade; edit one by hand, then run `install`. A config whose profile
 folder is not in `profiles.ini` is skipped (pass `--profile <its path>`).
 
+A config lists only where the profile differs from its preset. `configure` starts from the
+profile's config and keeps what it does not ask about (`[prefs]`, `feature_dirs`, `extends`,
+advanced option values); it drops comments, and keeps the previous file as `.bak`. When an
+upgrade adds a feature to the preset, `install` turns it on and names it first, marking those
+that need root. One that conflicts with a feature your config turns on is left off, with a note.
+
 You can also write a config yourself, starting from the Chrome-parity preset:
 
 ```toml

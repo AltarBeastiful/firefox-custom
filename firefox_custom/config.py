@@ -47,7 +47,7 @@ def saved_copy(data: dict, source: Path) -> dict:
     """`data` as a profile's own config: no `profile` key, `feature_dirs` absolute (from `source`'s folder)."""
     copy = {key: value for key, value in data.items() if key != "profile"}
     if "feature_dirs" in copy:
-        copy["feature_dirs"] = [str(p) for p in feature_dirs(data, source)]
+        copy["feature_dirs"] = [os.path.normpath(p) for p in feature_dirs(data, source)]
     return copy
 
 

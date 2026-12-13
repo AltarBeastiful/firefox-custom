@@ -48,6 +48,7 @@ class Job:
     plan: record.Plan = field(default_factory=record.Plan)
     loaded: dict = field(default_factory=dict)  # feature id -> manifest, for the enabled features
     saved_text: str = ""
+    from_wizard: bool = False  # the person has just seen the features it turns on
 
 
 def pick_profiles(args):
@@ -131,9 +132,13 @@ def wizard_jobs(args, targets) -> list:
     """Ask for the profile first (unless named), then the wizard's questions."""
     if targets is None:
         targets = ff_profiles.choose(firefox_dir(args), is_customized, sys.stdin)
-    config = wizard.run(features_dir(args), system.current_platform())
-    return [Job(t, config, Path.cwd(), "Written by the firefox-custom wizard; change it with: "
-                "firefox-custom configure") for t in targets]
+    current, source = dict(wizard.NEW_CONFIG), Path.cwd()
+    saved = profile_config_path(targets[0].path.name) if len(targets) == 1 else None
+    if saved and saved.is_file():  # several targets: none has a config yet
+        current, source = saved_copy(read_config(saved), saved), saved
+    config = wizard.run(features_dir(args), system.current_platform(), current, source)
+    return [Job(t, config, source, "Written by the firefox-custom wizard; change it with: "
+                "firefox-custom configure", from_wizard=True) for t in targets]
 
 
 def features_dir(args) -> Path:
@@ -206,6 +211,7 @@ def apply_configs(args, configure: bool) -> int:
     for job, firefox in zip(jobs, installs):
         ff_profiles.report_profile(job.profile, len(jobs))
         autoconfig = job.config.get("autoconfig", True) and not args.no_autoconfig
+        show_newly_on(job, autoconfig)
         try:
             record.apply(job.profile.path, job.plan, firefox, autoconfig,
                          others=other_profiles(args, job.profile))
@@ -214,6 +220,23 @@ def apply_configs(args, configure: bool) -> int:
             print(f"error: {e}\nthe profile part is installed, but the scripts did not reach "
                   f"mozilla.cfg; run install again to finish", file=sys.stderr)
     return 1 if failed else 0
+
+
+def show_newly_on(job: Job, autoconfig: bool) -> None:
+    """List the features the config's preset turns on that the last install did not have.
+
+    Not after the wizard (the person has just seen them), nor on a first install.
+    """
+    last = record.inspect(job.profile.path)
+    if job.from_wizard or not last or not last.features:
+        return
+    own = job.config.get("features", {})
+    new = [fid for fid in job.loaded if fid not in own and fid not in last.features]
+    root = " (needs root)" if autoconfig else " (needs root; switched off: autoconfig is off)"
+    if new:
+        print(f"preset {job.config.get('extends')} newly turns on:")
+        for fid in new:
+            print(f"  {fid}{root if job.loaded[fid]['root'] else ''}")
 
 
 def build_plans(jobs: list, core: Path) -> None:
@@ -232,7 +255,7 @@ def build_plan(config: dict, source: Path, core: Path):
     enabled = [fid for fid, on in resolve_features(config).items() if on]
     option_config = resolve_options(config)
     search = feature_search_dirs(config, source, core)
-    loaded = {}
+    loaded, folders = {}, {}
     plan = record.Plan()
     platform = system.current_platform()
     for fid in enabled:
@@ -244,10 +267,13 @@ def build_plan(config: dict, source: Path, core: Path):
             print(f"skipped feature {fid} (not supported on {platform}; "
                   f"supports {', '.join(manifest['platforms'])})")
             continue
-        loaded[fid] = manifest
+        loaded[fid], folders[fid] = manifest, folder
+    leave_off_preset_conflicts(config, loaded)
+    for fid, manifest in loaded.items():
         if "layout" in manifest:
             print(f"note: feature {fid} is specific to the {manifest['layout']} keyboard layout")
-        add_feature(plan, fid, folder, manifest, option_values(fid, manifest, option_config.get(fid, {})))
+        add_feature(plan, fid, folders[fid], manifest,
+                    option_values(fid, manifest, option_config.get(fid, {})))
     check_relations(loaded)
     prefs = config.get("prefs", {})
     if prefs:
@@ -256,6 +282,19 @@ def build_plan(config: dict, source: Path, core: Path):
     if plan.css:
         plan.pref_lines.append(STYLESHEETS_PREF)
     return plan, loaded
+
+
+def leave_off_preset_conflicts(config: dict, loaded: dict) -> None:
+    """Drop from `loaded` each feature the preset turns on that conflicts with one the config
+    itself turns on, saying so (ADR 0004: a preset upgrade must not fail the install)."""
+    own = {fid for fid, on in config.get("features", {}).items() if on and fid in loaded}
+    for fid in [f for f in loaded if f not in config.get("features", {})]:
+        theirs = loaded[fid]["conflicts"]
+        other = next((o for o in sorted(own) if o in theirs or fid in loaded[o]["conflicts"]), None)
+        if other:
+            del loaded[fid]
+            print(f"note: left off {fid} from preset {config.get('extends')}: it conflicts with "
+                  f"{other}, which your config turns on")
 
 
 def install_dir(args) -> Path | None:
