@@ -1,65 +1,22 @@
 """Installer command line."""
 import argparse
 import json
-import re
 import sys
-from datetime import datetime
 import tomllib
-from dataclasses import dataclass, field
 from pathlib import Path
 
 from .config import ConfigError, feature_search_dirs, pref_line, resolve_features, resolve_options
 from .manifest import ManifestError, choice_folder, load_feature, option_value_error, tested_covers
 from . import assets as ff_assets
+from . import record
 from . import profiles as ff_profiles
 from . import system
 from . import wizard
 
 BUILTIN_FEATURES = Path(__file__).resolve().parent / "features"
-BEGIN = "// BEGIN firefox-custom (managed block, do not edit)"
-END = "// END firefox-custom"
-CSS_BEGIN = "/* BEGIN firefox-custom (managed block, do not edit) */"
-CSS_END = "/* END firefox-custom */"
 STYLESHEETS_PREF = 'user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);'
-STATE_FILE = "firefox-custom-state.json"
-RESTORE_FILE = "firefox-custom-restore.json"   # first-seen state of each file we changed
-
-
-FEATURE_RE = re.compile(r"^// feature: (\S+)$", re.M)
-OPTION_RE = re.compile(r"^// option: (\S+) = (.*)$", re.M)
-
-
-def feature_section(block: str, fid: str) -> str:
-    """The lines of the managed block between a feature's header and the next header."""
-    start = block.index(f"// feature: {fid}\n") + 1
-    nxt = [m.start() for m in re.finditer(r"^// (?:feature|personal prefs)", block[start:], re.M)]
-    return block[start:start + nxt[0]] if nxt else block[start:]
-
-
-def split_block(text: str, begin: str = BEGIN, end_marker: str = END):
-    """Return (before, block or None, after) around the managed block."""
-    start = text.find(begin)
-    end = text.find(end_marker, start) if start != -1 else -1
-    if start == -1 or end == -1:
-        return text, None, ""
-    end += len(end_marker)
-    if text[end:end + 1] == "\n":
-        end += 1
-    return text[:start], text[start:end], text[end:]
-
-
-def backup(profile: Path, path: Path) -> Path:
-    """Copy a file about to change into a timestamped backup folder."""
-    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-    root = profile / "firefox-custom-backups"
-    folder, n = root / stamp, 1
-    while folder.exists():
-        n += 1
-        folder = root / f"{stamp}-{n}"
-    folder.mkdir(parents=True)
-    copy = folder / path.name
-    copy.write_bytes(path.read_bytes())
-    return copy
+ROOT_REFUSAL = ("do not run firefox-custom as root (or with sudo): it asks for sudo itself, "
+                "only for the files next to Firefox")
 
 
 def fail(message, code: int = 1) -> int:
@@ -67,129 +24,12 @@ def fail(message, code: int = 1) -> int:
     return code
 
 
-def read_journal(profile: Path) -> dict:
-    try:
-        return json.loads((profile / RESTORE_FILE).read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return {}
-
-
-def note_original(profile: Path, path: Path, old: str | None, copy: Path | None) -> None:
-    """Remember what `path` was before our first change (None = it did not exist)."""
-    journal = read_journal(profile)
-    key = path.relative_to(profile).as_posix()
-    managed = old is not None and (BEGIN in old or CSS_BEGIN in old)
-    if key in journal or managed or (path.name == "customKeys.json" and (profile / STATE_FILE).exists()):
-        return
-    journal[key] = copy.relative_to(profile).as_posix() if copy else None
-    (profile / RESTORE_FILE).write_text(json.dumps(journal, indent=2), encoding="utf-8")
-
-
-def same_content(current: bytes, original: bytes, name: str) -> bool:
-    a, b = current.decode("utf-8", "replace"), original.decode("utf-8", "replace")
-    if name.endswith(".json"):
-        try:
-            return json.loads(a) == json.loads(b)
-        except json.JSONDecodeError:
-            pass
-    return a.strip() == b.strip()
-
-
-def restore_originals(profile: Path) -> None:
-    """Put back files we replaced or deleted, unless the user changed them since."""
-    journal = read_journal(profile)
-    for key, saved in journal.items():
-        path = profile / key
-        if saved is None:
-            if path.parent != profile and path.parent.is_dir() and not any(path.parent.iterdir()):
-                path.parent.rmdir()
-            continue
-        original = (profile / saved).read_bytes() if (profile / saved).exists() else None
-        if original is None:
-            continue
-        current = path.read_bytes() if path.exists() else None
-        if current is None or same_content(current, original, path.name):
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(original)
-    if journal:
-        (profile / RESTORE_FILE).unlink()
-
-
-def write_managed(profile: Path, path: Path, new_text: str | None, record: bool = False) -> None:
-    """Write (or delete, if None) a profile file, backing up first; no-op when unchanged.
-
-    With `record`, the file's state before our first change is remembered for uninstall.
-    """
-    old = path.read_text(encoding="utf-8") if path.exists() else None
-    if new_text == old:
-        return
-    copy = backup(profile, path) if old is not None else None
-    if record:
-        note_original(profile, path, old, copy)
-    if new_text is None:
-        path.unlink()
-    else:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(new_text, encoding="utf-8")
-
-
-def write_user_js(profile: Path, new_text: str | None, record: bool = False) -> None:
-    write_managed(profile, profile / "user.js", new_text, record)
-
-
-def read_text(path: Path):
-    return path.read_text(encoding="utf-8") if path.exists() else None
-
-
-def read_user_js(profile: Path):
-    return read_text(profile / "user.js")
-
-
-def merge_block(old: str | None, lines: list[str], begin: str, end: str) -> str | None:
-    """Put `lines` in the managed block of `old` (None result = nothing left)."""
-    before, old_block, after = split_block(old or "", begin, end)
-    rest = before + after
-    if not lines:
-        return rest if rest.strip() else None
-    block = "\n".join([begin, *lines, end]) + "\n"
-    if old_block is not None:
-        return before + block + after
-    return rest + ("\n" if rest and not rest.endswith("\n") else "") + block
-
-
-def apply_keys(profile: Path, new_keys: dict, record: bool = False) -> None:
-    """Merge custom shortcuts into customKeys.json, remembering what to undo."""
-    path, state_path = profile / "customKeys.json", profile / STATE_FILE
-    text = read_text(path)
-    state = json.loads(read_text(state_path) or "{}")
-    if not new_keys and not state:
-        return
-    data = json.loads(text) if text else {}
-    created = state.get("created", text is None)
-    for key, (had, prev) in state.get("added", {}).items():
-        if had:
-            data[key] = prev
-        else:
-            data.pop(key, None)
-    added = {}
-    for key, value in new_keys.items():
-        added[key] = [key in data, data.get(key)]
-        data[key] = value
-    new_text = json.dumps(data, indent=2) + "\n" if (data or not created) else None
-    write_managed(profile, path, new_text, record)
-    if added:
-        state_path.write_text(json.dumps({"created": created, "added": added}), encoding="utf-8")
-    elif state_path.exists():
-        state_path.unlink()
-
-
 def firefox_dir(args) -> Path:
     return Path(args.firefox_dir) if args.firefox_dir else ff_profiles.default_firefox_dir()
 
 
 def is_customized(profile) -> bool:
-    _, block, _ = split_block(read_user_js(profile.path) or "")
-    return block is not None
+    return record.is_customized(profile.path)
 
 
 def pick_profiles(args, configured=None):
@@ -204,27 +44,20 @@ def pick_profiles(args, configured=None):
     return ff_profiles.select(ffdir, configured or "default")
 
 
-@dataclass
-class Plan:
-    """What an install writes into each profile."""
-    pref_lines: list = field(default_factory=list)
-    css: list = field(default_factory=list)
-    keys: dict = field(default_factory=dict)
-    scripts: list = field(default_factory=list)   # (feature id, autoconfig JS)
-    assets: list = field(default_factory=list)    # generated asset names (user data directory)
-
-    def add_feature(self, fid: str, folder: Path, manifest: dict, values: dict) -> None:
-        self.pref_lines.append(f"// feature: {fid}")
-        self.pref_lines += [f"// option: {name} = {v}" for name, v in values.items()]
-        self.assets += manifest.get("assets", [])
-        for text in payloads(folder, manifest, values, "prefs.js"):
-            self.pref_lines += substitute_assets(text).splitlines()
-        for text in payloads(folder, manifest, values, "chrome.css"):
-            self.css += [f"/* feature: {fid} */", *text.splitlines()]
-        for text in payloads(folder, manifest, values, "autoconfig.js"):
-            self.scripts.append((fid, text))
-        for text in payloads(folder, manifest, values, "keys.json"):
-            self.keys.update(json.loads(text))
+def add_feature(plan: record.Plan, fid: str, folder: Path, manifest: dict, values: dict) -> None:
+    """Add one feature's payloads, with its option values, to `plan`."""
+    plan.features[fid] = values
+    plan.pref_lines.append(f"// feature: {fid}")
+    plan.pref_lines += [f"// option: {name} = {v}" for name, v in values.items()]
+    plan.assets += manifest.get("assets", [])
+    for text in payloads(folder, manifest, values, "prefs.js"):
+        plan.pref_lines += substitute_assets(text).splitlines()
+    for text in payloads(folder, manifest, values, "chrome.css"):
+        plan.css += [f"/* feature: {fid} */", *text.splitlines()]
+    for text in payloads(folder, manifest, values, "autoconfig.js"):
+        plan.scripts.append((fid, text))
+    for text in payloads(folder, manifest, values, "keys.json"):
+        plan.keys.update(json.loads(text))
 
 
 def run_wizard(args) -> Path | None:
@@ -244,6 +77,8 @@ def run_wizard(args) -> Path | None:
 
 
 def install(args) -> int:
+    if system.running_as_root():
+        return fail(ROOT_REFUSAL)
     if not args.config:
         written = run_wizard(args)
         if written is None:
@@ -261,10 +96,8 @@ def install(args) -> int:
     features_dir = Path(args.features_dir) if args.features_dir else BUILTIN_FEATURES
     search = feature_search_dirs(config, Path(args.config).resolve(), features_dir)
     loaded = {}
-    plan = Plan()
+    plan = record.Plan()
     platform = system.current_platform()
-    install_info = system.detect_install(Path(args.install_dir) if args.install_dir else None, platform)
-    version = args.firefox_version or (install_info.version() if install_info else None)
     try:
         for fid in enabled:
             folder = next((d / fid for d in search if (d / fid).is_dir()), None)
@@ -278,11 +111,7 @@ def install(args) -> int:
             loaded[fid] = manifest
             if "layout" in manifest:
                 print(f"note: feature {fid} is specific to the {manifest['layout']} keyboard layout")
-            warn_version(fid, manifest["tested_versions"], version)
-            plan.add_feature(fid, folder, manifest, option_values(fid, manifest, option_config.get(fid, {})))
-        if loaded and not version:
-            print("note: could not determine the Firefox version; tested versions not checked "
-                  "(pass --firefox-version)")
+            add_feature(plan, fid, folder, manifest, option_values(fid, manifest, option_config.get(fid, {})))
         check_relations(loaded)
         prefs = config.get("prefs", {})
         if prefs:
@@ -298,17 +127,49 @@ def install(args) -> int:
         targets = pick_profiles(args, config.get("profile"))
     except ff_profiles.ProfileError as e:
         return fail(e)
-    for target in targets:
+    installs = [record.firefox_install(t.path, install_dir(args)) for t in targets]
+    try:
+        check_records(args, targets, installs)
+    except record.RecordError as e:
+        return fail(e)
+    warn_versions(loaded, installs, args.firefox_version)
+    autoconfig = config.get("autoconfig", True) and not args.no_autoconfig
+    failed = None
+    for target, firefox in zip(targets, installs):
         ff_profiles.report_profile(target, len(targets))
-        apply_install(target.path, plan, record=True)
-    if targets:
-        apply_assets(plan.assets, targets[0].path)
-    if targets and config.get("autoconfig", True) and not args.no_autoconfig:
         try:
-            apply_autoconfig(install_info, plan.scripts, targets[0].path)
+            record.apply(target.path, plan, firefox, autoconfig)
         except system.PrivilegedCommandError as e:
-            return fail(e)
-    return 0
+            failed = e
+            print(f"error: {e}\nthe profile part is installed, but the scripts did not reach "
+                  f"mozilla.cfg; run install again to finish", file=sys.stderr)
+    return 1 if failed else 0
+
+
+def install_dir(args) -> Path | None:
+    return Path(args.install_dir) if args.install_dir else None
+
+
+def check_records(args, targets, installs) -> None:
+    """Refuse records of a newer format and anything a v0.3.0 install left behind."""
+    for target in targets:
+        record.inspect(target.path)
+    try:
+        listed = [p.path for p in ff_profiles.list_profiles(firefox_dir(args)) if p.path.is_dir()]
+    except ff_profiles.ProfileError:
+        listed = []
+    record.check_old_installs(listed + [t.path for t in targets], installs)
+
+
+def warn_versions(loaded: dict, installs: list, given: str | None) -> None:
+    """Warn about features not tested on the Firefox version(s) the profiles use."""
+    versions = [given] if given else list(dict.fromkeys(i.version() if i else None for i in installs))
+    for version in versions:
+        if loaded and not version:
+            print("note: could not determine the Firefox version; tested versions not checked "
+                  "(pass --firefox-version)")
+        for fid, manifest in loaded.items():
+            warn_version(fid, manifest["tested_versions"], version)
 
 
 def option_values(fid: str, manifest: dict, given: dict) -> dict:
@@ -360,10 +221,6 @@ def substitute_assets(text: str) -> str:
     return text
 
 
-def apply_assets(names: list, backup_profile: Path) -> None:
-    ff_assets.apply(names, lambda path: backup(backup_profile, path))
-
-
 def check_relations(loaded: dict) -> None:
     """Reject enabled features whose requires are missing or whose conflicts are enabled."""
     for fid, manifest in loaded.items():
@@ -391,87 +248,47 @@ def refuse_if_running(args) -> bool:
     return False
 
 
-def apply_autoconfig(install_info, scripts, backup_profile: Path) -> None:
-    """Write or remove mozilla.cfg and the loader once per install (root only if needed)."""
-    if install_info is None:
-        if scripts:
-            print("warning: no Firefox install directory found; autoconfig features skipped "
-                  "(pass --install-dir)", file=sys.stderr)
-        return
-    if not install_info.supports_autoconfig:
-        if scripts:
-            print("warning: snap Firefox does not support autoconfig; "
-                  "skipping autoconfig features (profile layer still applied)", file=sys.stderr)
-        return
-    targets = {install_info.cfg: system.render_cfg(scripts) if scripts else None,
-               install_info.loader: system.LOADER if scripts else None}
-    for path, text in targets.items():
-        if path.exists() and not system.is_ours(path):
-            if scripts:
-                print(f"warning: {path} exists and is not ours; autoconfig features skipped",
-                      file=sys.stderr)
-            return
-    for path, text in targets.items():
-        old = read_text(path)
-        if old == text or (old is None and text is None):
-            continue
-        if old is not None:
-            backup(backup_profile, path)
-        if text is None:
-            system.remove_file(path)
-        else:
-            system.write_file(path, text)
-
-
-def apply_install(profile: Path, plan: Plan, record: bool = False) -> None:
-    write_user_js(profile, merge_block(read_user_js(profile), plan.pref_lines, BEGIN, END), record)
-    css_path = profile / "chrome" / "userChrome.css"
-    write_managed(profile, css_path, merge_block(read_text(css_path), plan.css, CSS_BEGIN, CSS_END), record)
-    apply_keys(profile, plan.keys, record)
-
-
-def for_each_profile(args, action) -> int:
-    try:
-        targets = pick_profiles(args)
-    except ff_profiles.ProfileError as e:
-        return fail(e)
-    for target in targets:
-        ff_profiles.report_profile(target, len(targets))
-        action(target.path)
-    return 0
-
-
 def uninstall(args) -> int:
+    if system.running_as_root():
+        return fail(ROOT_REFUSAL)
+    running = system.running_firefox()
     if not refuse_if_running(args):
         return 1
     try:
         targets = pick_profiles(args)
     except ff_profiles.ProfileError as e:
         return fail(e)
-    for target in targets:
-        ff_profiles.report_profile(target, len(targets))
-        uninstall_profile(target.path)
-    if not targets:
-        return 0
+    try:
+        installs = [recorded_firefox(t.path, args) for t in targets]
+        check_records(args, targets, installs)
+    except record.RecordError as e:
+        return fail(e)
     still_using = other_customized_profiles(args, targets)
-    if still_using:
+    failed = False
+    for target, firefox in zip(targets, installs):
+        ff_profiles.report_profile(target, len(targets))
+        try:
+            record.remove(target.path, firefox, shared=not still_using, clean_prefs=not running)
+        except system.PrivilegedCommandError as e:
+            failed = True
+            fail(e)
+    if targets and still_using:
         names = ", ".join(p.name for p in still_using)
         print(f"kept the shared autoconfig and assets: profile {names} still has features installed "
               "(they are removed with the last profile)")
-        return 0
-    apply_assets([], targets[0].path)
-    install_info = system.detect_install(Path(args.install_dir) if args.install_dir else None,
-                                         system.current_platform())
-    if install_info and install_info.supports_autoconfig:
-        try:
-            apply_autoconfig(install_info, [], targets[0].path)
-        except system.PrivilegedCommandError as e:
-            return fail(e)
-    return 0
+    return 1 if failed else 0
+
+
+def recorded_firefox(profile: Path, args):
+    """The Firefox install the profile's scripts went to: --install-dir, else the record's."""
+    found = record.inspect(profile)
+    if args.install_dir or found is None or found.firefox is None:
+        return record.firefox_install(profile, install_dir(args))
+    return found.firefox
 
 
 def other_customized_profiles(args, targets) -> list:
-    """Profiles from profiles.ini, outside `targets`, that still carry our managed block."""
+    """Profiles from profiles.ini, outside `targets`, that still have a record."""
     try:
         known = ff_profiles.list_profiles(firefox_dir(args))
     except ff_profiles.ProfileError:
@@ -480,39 +297,38 @@ def other_customized_profiles(args, targets) -> list:
     return [p for p in known if p.path.is_dir() and p.path.resolve() not in done and is_customized(p)]
 
 
-def uninstall_profile(profile: Path) -> None:
-    apply_install(profile, Plan())
-    restore_originals(profile)
-    state = profile / STATE_FILE
-    if state.exists() and not json.loads(state.read_text(encoding="utf-8")).get("added"):
-        state.unlink()
-
-
 def status(args) -> int:
-    install_info = system.detect_install(Path(args.install_dir) if args.install_dir else None,
-                                         system.current_platform())
-    return for_each_profile(args, lambda path: status_profile(path, install_info))
+    try:
+        targets = pick_profiles(args)
+    except ff_profiles.ProfileError as e:
+        return fail(e)
+    try:
+        check_records(args, targets, [record.firefox_install(t.path, install_dir(args)) for t in targets])
+        for target in targets:
+            ff_profiles.report_profile(target, len(targets))
+            status_profile(target.path, recorded_firefox(target.path, args))
+    except record.RecordError as e:
+        return fail(e)
+    return 0
 
 
-def status_profile(profile: Path, install_info=None) -> None:
-    old = read_user_js(profile)
-    _, block, _ = split_block(old or "")
-    features = FEATURE_RE.findall(block or "")
-    if not features:
+def status_profile(profile: Path, firefox) -> None:
+    found = record.inspect(profile)
+    if not found or not found.features:
         print("no features installed")
     else:
         print("installed features:")
-        for fid in features:
+        for fid, values in found.features.items():
             print(f"  {fid}")
-            for name, value in OPTION_RE.findall(feature_section(block, fid)):
+            for name, value in values.items():
                 print(f"    {name} = {value}")
-    if install_info is not None:
-        if install_info.kind == "snap":
+    if firefox is not None:
+        if firefox.kind == "snap":
             print("autoconfig: unavailable (snap)")
-        elif system.is_ours(install_info.cfg):
-            print(f"autoconfig: installed in {install_info.config_dir} ({install_info.kind})")
+        elif system.is_ours(firefox.cfg):
+            print(f"autoconfig: installed in {firefox.config_dir} ({firefox.kind})")
         else:
-            print(f"autoconfig: not installed ({install_info.kind})")
+            print(f"autoconfig: not installed ({firefox.kind})")
 
 
 def docs(args) -> int:

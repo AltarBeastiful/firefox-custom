@@ -64,13 +64,20 @@ Re-running the same config changes nothing, and no profile is ever created.
 
 - **Your profile only, by default.** Preferences go in a marked block of `user.js`
   (your own prefs are never edited), styles in `userChrome.css`, shortcuts in
-  `customKeys.json`. Every changed file is backed up first.
+  `customKeys.json`. Every changed file is backed up first. What was installed, and how
+  to undo it, is kept in the profile's `firefox-custom.json`.
 - **Root, only when you allow it.** Features marked `root = true` add an autoconfig
   script to Firefox's install folder; `sudo` is used for that step alone, and only if the
-  folder is not writable. Pass `--no-autoconfig` to skip it. **Snap Firefox does not
-  support autoconfig**.
-- **Uninstall** restores replaced files exactly. Shared files (autoconfig, the ICC
-  profile) stay while another profile still uses them.
+  folder is not writable. Do not run firefox-custom itself with `sudo`: it refuses.
+  If that step fails, the profile part stays installed and re-running `install`
+  finishes the job. On Windows, run from an administrator terminal. Pass
+  `--no-autoconfig` to skip it. **Snap Firefox does not support autoconfig**. The Firefox
+  install is the one the profile last ran with; `--install-dir` overrides it.
+- **Uninstall** restores replaced files exactly and takes the prefs it set out of
+  `prefs.js` (with Firefox closed). Shared files (autoconfig, the ICC profile) stay while
+  another profile still uses them.
+- **Coming from 0.3.0?** Remove it first with
+  `uvx firefox-custom@0.3.0 uninstall --all-profiles`; this version refuses to work over it.
 - **Firefox versions.** Each feature lists the versions it was tested on
   (`"161"`, `"161.0"` or a range like `"160-165"`). Other versions get a warning, and
   the install goes ahead.

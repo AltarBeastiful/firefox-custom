@@ -1,6 +1,7 @@
 """Firefox install detection, running-process check and the autoconfig layer."""
 import configparser
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -8,6 +9,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 CFG_MARK = "// firefox-custom autoconfig (generated, do not edit)"
+CFG_FORMAT = 1
+CFG_FORMAT_LINE = f"// firefox-custom format {CFG_FORMAT}"
+CFG_FORMAT_RE = re.compile(r"^// firefox-custom format \d+$", re.M)
 LOADER = f"""{CFG_MARK}
 pref("general.config.filename", "mozilla.cfg");
 pref("general.config.obscure_value", 0);
@@ -20,6 +24,18 @@ LINUX_CANDIDATES = ["/usr/lib/firefox", "/usr/lib/firefox-esr", "/opt/firefox",
 
 class PrivilegedCommandError(Exception):
     pass
+
+
+def warn(message: str) -> None:
+    print(f"warning: {message}", file=sys.stderr)
+
+
+def running_as_root() -> bool:
+    """True when run by root (FIREFOX_CUSTOM_EUID overrides the user id, for tests)."""
+    forced = os.environ.get("FIREFOX_CUSTOM_EUID")
+    if forced is not None:
+        return forced == "0"
+    return hasattr(os, "geteuid") and os.geteuid() == 0
 
 
 def current_platform() -> str:
@@ -126,7 +142,12 @@ def _sudo():
 
 def _run_root(cmd) -> None:
     print(f"using sudo: {' '.join(cmd)}")
-    if subprocess.run(_sudo() + cmd).returncode != 0:
+    try:
+        code = subprocess.run(_sudo() + cmd).returncode
+    except OSError:
+        raise PrivilegedCommandError(f"cannot run {' '.join(cmd)}: sudo is not available; "
+                                     "run from an administrator terminal")
+    if code != 0:
         raise PrivilegedCommandError(f"command failed: {' '.join(cmd)}")
 
 
@@ -158,8 +179,16 @@ def is_ours(path: Path) -> bool:
         return False
 
 
+def has_format_line(path: Path) -> bool:
+    try:
+        return CFG_FORMAT_RE.search(path.read_text(encoding="utf-8")) is not None
+    except OSError:
+        return False
+
+
 def render_cfg(scripts: list) -> str:
-    parts = [CFG_MARK]
+    """mozilla.cfg: Firefox skips its first line, so the mark comes first, then the format."""
+    parts = [CFG_MARK, CFG_FORMAT_LINE]
     for fid, js in scripts:
         parts += [f"// ===== feature: {fid} =====", js.rstrip("\n")]
     return "\n".join(parts) + "\n"

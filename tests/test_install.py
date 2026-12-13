@@ -1,3 +1,5 @@
+import os
+
 from tests.harness import CliTestCase
 
 
@@ -114,3 +116,105 @@ class LifecycleTests(InstallCase):
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertNotIn("alt-no-menu", result.stdout)
         self.assertIn("no features", result.stdout.lower())
+
+
+class RecordCliTests(InstallCase):
+    ON = '[features]\nalt-no-menu = true\n'
+    BLOCK = "// BEGIN firefox-custom (managed block, do not edit)\n// END firefox-custom\n"
+
+    def cmd(self, name, *extra):
+        return self.sandbox.run(name, "--profile", str(self.sandbox.profile),
+                                "--install-dir", str(self.sandbox.install_dir), *extra)
+
+    def files(self):
+        self.sandbox.write("config.toml", self.ON)
+        return sorted(p.relative_to(self.sandbox.root) for p in self.sandbox.root.rglob("*") if p.is_file())
+
+    def test_install_writes_the_record(self):
+        self.assertEqual(0, self.install(self.ON).returncode)
+        self.assertTrue((self.sandbox.profile / "firefox-custom.json").exists())
+
+    def test_running_as_root_is_refused_before_anything_is_written(self):
+        self.sandbox.env["FIREFOX_CUSTOM_EUID"] = "0"
+        before = self.files()
+        for result in (self.install(self.ON), self.cmd("uninstall")):
+            self.assertNotEqual(0, result.returncode)
+            self.assertIn("root", result.stderr)
+        self.assertEqual(before, self.files())
+
+    def test_a_v030_profile_is_refused_with_the_command_to_remove_it(self):
+        (self.sandbox.profile / "user.js").write_text(self.BLOCK, encoding="utf-8")
+        before = self.files()
+        for result in (self.install(self.ON), self.cmd("uninstall")):
+            self.assertNotEqual(0, result.returncode)
+            self.assertIn(str(self.sandbox.profile), result.stderr)
+            self.assertIn("uvx firefox-custom@0.3.0 uninstall --all-profiles", result.stderr)
+        self.assertEqual(before, self.files())
+
+    def test_a_v030_mozilla_cfg_is_refused(self):
+        cfg = self.sandbox.install_dir / "mozilla.cfg"
+        cfg.write_text("// firefox-custom autoconfig (generated, do not edit)\n", encoding="utf-8")
+        result = self.install(self.ON)
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn(f"{cfg}: no format line", result.stderr)
+        self.assertFalse((self.sandbox.profile / "user.js").exists())
+
+    def test_a_newer_record_is_refused(self):
+        (self.sandbox.profile / "firefox-custom.json").write_text('{"format": 99}', encoding="utf-8")
+        result = self.install(self.ON)
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("upgrade firefox-custom", result.stderr)
+        self.assertFalse((self.sandbox.profile / "user.js").exists())
+
+    def test_uninstall_under_allow_running_warns_that_prefs_js_keeps_our_prefs(self):
+        self.install(self.ON)
+        prefs = 'user_pref("ui.key.menuAccessKeyFocuses", false);\n'
+        (self.sandbox.profile / "prefs.js").write_text(prefs, encoding="utf-8")
+        self.sandbox.set_running("firefox")
+        result = self.cmd("uninstall", "--allow-running")
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn("prefs.js", result.stderr)
+        self.assertEqual(prefs, (self.sandbox.profile / "prefs.js").read_text(encoding="utf-8"))
+
+    def test_uninstall_leaves_no_pref_of_ours_in_prefs_js(self):
+        self.install(self.ON)
+        (self.sandbox.profile / "prefs.js").write_text(
+            'user_pref("my.own", 1);\nuser_pref("ui.key.menuAccessKeyFocuses", false);\n', encoding="utf-8")
+        self.assertEqual(0, self.cmd("uninstall").returncode)
+        self.assertEqual('user_pref("my.own", 1);\n',
+                         (self.sandbox.profile / "prefs.js").read_text(encoding="utf-8"))
+
+
+class FailedSudoCliTests(InstallCase):
+    def setUp(self):
+        super().setUp()
+        if os.geteuid() == 0:
+            self.skipTest("running as root")
+        self.sandbox.write("feats/a/manifest.toml", 'id = "a"\ntitle = "T"\ndescription = "D"\n'
+                           'category = "tabs"\nplatforms = ["linux"]\nroot = true\ntested_versions = []\n'
+                           'requires = []\nconflicts = []\n')
+        self.sandbox.write("feats/a/autoconfig.js", "// a\n")
+        self.sandbox.install_dir.chmod(0o555)
+        self.addCleanup(self.sandbox.install_dir.chmod, 0o755)
+        failing = self.sandbox.write("failing-sudo.sh", "#!/bin/sh\nexit 1\n")
+        failing.chmod(0o755)
+        self.sandbox.env["FIREFOX_CUSTOM_SUDO"] = str(failing)
+
+    def run_install(self):
+        return self.install('[features]\na = true\n', "--features-dir", str(self.sandbox.root / "feats"))
+
+    def test_a_failed_sudo_step_exits_non_zero_and_a_rerun_finishes(self):
+        result = self.run_install()
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("install again", result.stderr)
+        self.assertTrue((self.sandbox.profile / "firefox-custom.json").exists())
+        self.sandbox.install_dir.chmod(0o755)
+        self.assertEqual(0, self.run_install().returncode)
+        self.assertTrue((self.sandbox.install_dir / "mozilla.cfg").exists())
+
+    def test_without_sudo_it_says_to_use_an_administrator_terminal(self):
+        self.sandbox.env["FIREFOX_CUSTOM_SUDO"] = str(self.sandbox.root / "no-sudo-here")
+        result = self.run_install()
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("administrator terminal", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
