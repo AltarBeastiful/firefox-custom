@@ -312,7 +312,7 @@ def install(args) -> int:
 
 
 def option_values(fid: str, manifest: dict, given: dict) -> dict:
-    """Option values of a feature: manifest defaults overridden by the config, validated."""
+    """Option values of a feature: each set by the config or its preset, validated."""
     declared = manifest.get("options", {})
     if not isinstance(given, dict):
         raise ConfigError(f"options for feature {fid} must be a table")
@@ -320,7 +320,11 @@ def option_values(fid: str, manifest: dict, given: dict) -> dict:
         if name not in declared:
             known = ", ".join(declared) or "none"
             raise ConfigError(f"feature {fid} has no option '{name}' (options: {known})")
-    values = {name: given.get(name, opt["default"]) for name, opt in declared.items()}
+    for name in declared:
+        if name not in given:
+            raise ConfigError(f"feature {fid}, option '{name}' is not set: add it under "
+                              f"[options.{fid}] in your config or preset")
+    values = {name: given[name] for name in declared}
     for name, value in values.items():
         problem = option_value_error(declared[name], value)
         if problem:

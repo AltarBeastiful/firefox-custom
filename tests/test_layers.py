@@ -9,7 +9,6 @@ description = "D"
 category = "tabs"
 platforms = {platforms}
 root = {root}
-default = true
 tested_versions = {tested}
 requires = []
 conflicts = []
@@ -454,7 +453,7 @@ class RestoreTests(LayerCase):
         self.assertEqual(["firefox-custom-backups", "user.js"], sorted(p.name for p in self.sandbox.profile.iterdir()))
 
 
-MODE_OPTION = '[options.mode]\ntype = "enum"\nchoices = ["x"]\ndefault = "x"\n'
+MODE_OPTION = '[options.mode]\ntype = "enum"\nchoices = ["x"]\ndescription = "d"\n'
 
 
 class RootFlagTests(LayerCase):
@@ -474,7 +473,7 @@ class RootFlagTests(LayerCase):
 
     def test_a_script_under_options_counts(self):
         self.feature("a", {"options/mode/x/autoconfig.js": "// x\n"}, root="true", extra=MODE_OPTION)
-        result = self.install(["a"])
+        result = self.install(["a"], config_extra='[options.a]\nmode = "x"\n')
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertIn("// x", self.cfg.read_text(encoding="utf-8"))
 

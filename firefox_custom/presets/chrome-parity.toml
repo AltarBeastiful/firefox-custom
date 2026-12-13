@@ -19,6 +19,15 @@ gamma22-colors = true
 toolbar-separator = true
 urlbar-results-style = true
 
-# Option values: the Chrome-like choice for each option.
+# Option values: the Chrome-like choice for each option. Manifests have no defaults, so every
+# option of a feature above needs its value here.
 [options.pinned-tab-width]
 width = "larger"
+
+[options.learned-top-result]
+threshold = 2
+min_chars = 3
+min_visits = 10
+min_days = 3
+prefix_picks = 3
+ratio = 2

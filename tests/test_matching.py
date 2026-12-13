@@ -9,6 +9,7 @@ import json
 import re
 import shutil
 import subprocess
+import tomllib
 import unittest
 
 from tests.harness import ROOT
@@ -56,13 +57,13 @@ class MatchingTests(unittest.TestCase):
         for needle in ("musescore", "ambiguous", "habit", "ignored", "one site", "exact", "typed before"):
             self.assertIn(needle, names)
 
-    def test_defaults_of_the_feature_are_the_ones_tested(self):
-        manifest = (FEATURE / "manifest.toml").read_text(encoding="utf-8")
-        options = dict(re.findall(r'\[options\.(\w+)\]\ntype = "number"\ndefault = ([\d.]+)', manifest))
+    def test_the_preset_values_are_the_ones_tested(self):
+        preset = tomllib.loads((ROOT / "firefox_custom" / "presets" / "chrome-parity.toml").read_text(encoding="utf-8"))
+        values = preset["options"]["learned-top-result"]
         cfg = CASES["cfg"]
         for option, key in (("threshold", "threshold"), ("min_chars", "minChars"), ("min_visits", "minVisits"),
                             ("min_days", "minDays"), ("prefix_picks", "prefixPicks"), ("ratio", "ratio")):
-            self.assertEqual(float(options[option]), float(cfg[key]), option)
+            self.assertEqual(values[option], cfg[key], option)
 
     def test_the_matcher_is_pure(self):
         source = (FEATURE / "autoconfig.js").read_text(encoding="utf-8")

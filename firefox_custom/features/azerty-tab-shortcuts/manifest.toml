@@ -5,7 +5,6 @@ category = "keyboard"
 platforms = ["linux", "windows", "macos"]
 layout = "azerty"
 root = false
-default = false
 tested_versions = ["161.0"]
 requires = []
 conflicts = []

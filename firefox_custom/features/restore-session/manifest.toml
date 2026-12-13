@@ -4,7 +4,6 @@ description = "Firefox reopens the windows and tabs from the previous session on
 category = "startup"
 platforms = ["linux", "windows", "macos"]
 root = false
-default = true
 tested_versions = ["161.0"]
 requires = []
 conflicts = []

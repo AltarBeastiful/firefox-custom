@@ -4,7 +4,6 @@ description = "Thin vertical separators on the toolbar, before the profile butto
 category = "toolbar"
 platforms = ["linux", "windows", "macos"]
 root = false
-default = true
 tested_versions = ["161.0"]
 requires = []
 conflicts = []

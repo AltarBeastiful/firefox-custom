@@ -62,16 +62,25 @@ def toggle(manifests: list, selected: set, answer: str) -> None:
 
 
 def ask_option(fid: str, name: str, opt: dict, current):
-    shown = ", ".join(opt["choices"]) if opt["type"] == "enum" else opt["type"]
-    answer = ask(f"  {fid}: {name} ({shown}) [{current}]: ")
+    """The answer to one option, or `current` (None: not set anywhere) on Enter."""
+    if opt["type"] == "enum":
+        shown = ", ".join(opt["choices"])
+    elif opt["type"] == "number":
+        shown = f"{opt['min']} to {opt['max']}"
+    else:
+        shown = opt["type"]
+    print(f"  {fid}: {opt['description']}")
+    answer = ask(f"    {name} ({shown}) [{'not set' if current is None else current}]: ")
     if not answer:
         return current
     value = answer
     if opt["type"] == "number":
-        try:
-            value = float(answer) if "." in answer else int(answer)
-        except ValueError:
-            raise ConfigError(f"feature {fid}, option '{name}': '{answer}' is not a number")
+        for number in (int, float):
+            try:
+                value = number(answer)
+                break
+            except ValueError:
+                pass
     problem = option_value_error(opt, value)
     if problem:
         raise ConfigError(f"feature {fid}, option '{name}': {problem}")
@@ -125,13 +134,17 @@ def run(args, features_dir: Path, platform: str, choose_profile, config_path: Pa
     toggle(manifests, selected, ask("\nToggle features by number or id (space separated), Enter to keep: "))
     chosen = [m for m in manifests if m["id"] in selected]
     preset_options = resolve_options(preset)
-    options = {}
-    with_options = [m for m in chosen if m.get("options")]
-    if with_options:
+    asked = {m["id"]: {name: opt for name, opt in m.get("options", {}).items() if not opt.get("advanced")}
+             for m in chosen}
+    if any(asked.values()):
         print("\nOptions (Enter keeps the value in brackets)")
-    for m in with_options:
-        options[m["id"]] = {name: ask_option(m["id"], name, opt, preset_options.get(m["id"], {}).get(name, opt["default"]))
-                            for name, opt in m["options"].items()}
+    options = {}
+    for fid, declared in asked.items():
+        current = preset_options.get(fid, {})
+        answers = {name: ask_option(fid, name, opt, current.get(name)) for name, opt in declared.items()}
+        answers = {name: value for name, value in answers.items() if value is not None}
+        if answers:
+            options[fid] = answers
     root_ids = [m["id"] for m in chosen if m["root"]]
     autoconfig = True
     if root_ids:

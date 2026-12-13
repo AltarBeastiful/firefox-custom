@@ -11,7 +11,6 @@ description = "A visual demo."
 category = "tabs"
 platforms = ["linux", "macos"]
 root = true
-default = true
 tested_versions = ["160.0", "161.0"]
 requires = []
 conflicts = []
@@ -20,12 +19,15 @@ assets = ["srgb-gamma22-firefox.icc"]
 
 [options.width]
 type = "enum"
+description = "How wide."
 choices = ["default", "large"]
-default = "large"
 
 [options.size]
 type = "number"
-default = 3
+description = "How big."
+min = 1
+max = 9
+advanced = true
 '''
 
 PREFS = '''id = "demo-prefs"
@@ -34,7 +36,6 @@ description = "A pref-only demo."
 category = "startup"
 platforms = ["linux", "windows", "macos"]
 root = false
-default = false
 tested_versions = ["161.0"]
 requires = []
 conflicts = []
@@ -63,6 +64,11 @@ class DocsTests(CliTestCase):
                          sorted(p.name for p in out.iterdir()))
         for name in ("index.md", "demo-visual.md", "demo-prefs.md"):
             self.assert_golden(out / name, f"docs/{name}")
+
+    def test_enabled_by_default_comes_from_the_shipped_preset(self):
+        out = self.build(ROOT / "firefox_custom" / "features")
+        self.assertIn("- Enabled by default: yes", (out / "alt-no-menu.md").read_text(encoding="utf-8"))
+        self.assertIn("- Enabled by default: no", (out / "azerty-tab-shortcuts.md").read_text(encoding="utf-8"))
 
     def test_generation_is_deterministic(self):
         self.make_demo()

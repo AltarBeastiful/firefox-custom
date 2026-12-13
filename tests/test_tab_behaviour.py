@@ -59,7 +59,7 @@ class HideAutoplayIconTests(TabBehaviourCase):
         self.assertNotIn("activemedia-blocked", self.css)
 
     def test_works_alongside_sound_indicator_and_tab_width(self):
-        r = self.install("[features]\nhide-autoplay-icon = true\ntab-sound-indicator = true\npinned-tab-width = true\n")
+        r = self.install("[features]\nhide-autoplay-icon = true\ntab-sound-indicator = true\npinned-tab-width = true\n[options.pinned-tab-width]\nwidth = \"large\"\n")
         self.assertEqual(0, r.returncode, r.stderr)
         self.assertEqual(1, self.css.count("/* feature: hide-autoplay-icon */"))
         self.assertEqual(1, self.css.count("/* feature: tab-sound-indicator */"))
@@ -112,7 +112,8 @@ class AzertyTabKeysTests(TabBehaviourCase):
         from tests.harness import ROOT
         data = tomllib.loads((ROOT / "firefox_custom" / "features" / self.FEATURE / "manifest.toml").read_text())
         self.assertEqual("azerty", data["layout"])
-        self.assertFalse(data["default"])
+        preset = tomllib.loads((ROOT / "firefox_custom" / "presets" / "chrome-parity.toml").read_text())
+        self.assertNotIn(self.FEATURE, preset["features"])
 
     def test_invalid_layout_value_is_rejected(self):
         self.sandbox.write("feats/x/manifest.toml", """id = "x"
@@ -121,7 +122,6 @@ description = "D"
 category = "keyboard"
 platforms = ["linux"]
 root = false
-default = false
 layout = 5
 tested_versions = ["161.0"]
 requires = []

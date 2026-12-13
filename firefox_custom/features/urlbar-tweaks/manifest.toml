@@ -4,7 +4,6 @@ description = "Adaptive history autofill on, search suggestions no longer shown 
 category = "address bar"
 platforms = ["linux", "windows", "macos"]
 root = false
-default = true
 tested_versions = ["161.0"]
 requires = []
 conflicts = []

@@ -3,10 +3,20 @@ import subprocess
 
 from tests.harness import CliTestCase
 
+# The values of the chrome-parity preset, for configs that do not extend it.
+LEARNED = {"threshold": 2, "min_chars": 3, "min_visits": 10, "min_days": 3, "prefix_picks": 3, "ratio": 2}
+
+
+def learned_options(**changed) -> str:
+    values = {**LEARNED, **changed}
+    return "[options.learned-top-result]\n" + "".join(f"{k} = {v}\n" for k, v in values.items())
+
 
 class AddressBarBase(CliTestCase):
     def install(self, **features):
         body = "".join(f"{k} = {str(v).lower()}\n" for k, v in features.items())
+        if features.get("learned-top-result"):
+            body += learned_options()
         cfg = self.sandbox.write("config.toml", f"[features]\n{body}")
         return self.sandbox.run(
             "install", "--config", str(cfg), "--profile", str(self.sandbox.profile),
@@ -183,7 +193,7 @@ class LearnedTopResultTests(AddressBarBase):
             self.assertIn(needle, self.cfg)
 
     def test_threshold_option_is_substituted(self):
-        cfg = self.sandbox.write("config.toml", "[features]\nlearned-top-result = true\n[options.learned-top-result]\nthreshold = 3\n")
+        cfg = self.sandbox.write("config.toml", "[features]\nlearned-top-result = true\n" + learned_options(threshold=3))
         result = self.sandbox.run("install", "--config", str(cfg), "--profile", str(self.sandbox.profile),
                                   "--install-dir", str(self.sandbox.install_dir))
         self.assertEqual(0, result.returncode, result.stderr)

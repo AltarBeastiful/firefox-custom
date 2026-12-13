@@ -4,7 +4,6 @@ description = "The new tab page shows no top sites, stories, weather or sports w
 category = "new tab"
 platforms = ["linux", "windows", "macos"]
 root = false
-default = true
 tested_versions = ["161.0"]
 requires = []
 conflicts = []

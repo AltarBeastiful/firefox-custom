@@ -8,14 +8,14 @@ A visual demo.
 - Category: tabs
 - Platforms: Linux, macOS
 - Root: yes. Needs the root layer (autoconfig, installed with elevated rights).
-- Enabled by default: yes
+- Enabled by default: no
 - Tested Firefox versions: 160.0, 161.0
 - Keyboard layout: azerty
 
 ## Options
 
-- `width`: one of `default`, `large`; default `large`
-- `size`: number; default `3`
+- `width` (one of `default`, `large`): How wide.
+- `size` (number from 1 to 9; advanced): How big.
 
 ## Screenshots
 

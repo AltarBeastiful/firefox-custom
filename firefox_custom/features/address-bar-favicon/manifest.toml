@@ -4,7 +4,6 @@ description = "While typing, the address bar shows the favicon of the site being
 category = "address bar"
 platforms = ["linux", "windows", "macos"]
 root = true
-default = true
 tested_versions = ["161.0"]
 requires = []
 conflicts = []

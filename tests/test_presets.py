@@ -6,7 +6,6 @@ description = "d"
 category = "tabs"
 platforms = ["linux", "windows", "macos"]
 root = false
-default = false
 tested_versions = ["161.0"]
 requires = {requires}
 conflicts = {conflicts}

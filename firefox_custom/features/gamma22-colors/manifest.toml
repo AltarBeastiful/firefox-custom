@@ -4,7 +4,6 @@ description = "Lighter, Chrome-like dark shades: Firefox uses a gamma 2.2 color 
 category = "colors"
 platforms = ["linux"]
 root = false
-default = true
 tested_versions = ["161.0"]
 requires = []
 conflicts = []

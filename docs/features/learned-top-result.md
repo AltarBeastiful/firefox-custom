@@ -13,12 +13,12 @@ As in Chrome, the address bar completes what you mean: a page whose title or sit
 
 ## Options
 
-- `threshold`: number; default `2`
-- `min_chars`: number; default `3`
-- `min_visits`: number; default `10`
-- `min_days`: number; default `3`
-- `prefix_picks`: number; default `3`
-- `ratio`: number; default `2`
+- `threshold` (number from 1 to 100; advanced): Times you must have picked a page for exactly the typed text before it wins.
+- `min_chars` (number from 1 to 20; advanced): Characters to type before a habit can complete.
+- `min_visits` (number from 1 to 10000; advanced): Visits a page needs to count as a habit.
+- `min_days` (number from 1 to 365; advanced): Different days a page must be visited on to count as a habit.
+- `prefix_picks` (number from 1 to 100; advanced): Picks for the typed text, or a longer one, that make a site eligible.
+- `ratio` (number from 1 to 100; advanced): How many times more uses the winning site needs than any other.
 
 ## Screenshots
 

@@ -13,7 +13,7 @@ Narrower pinned tabs with a centred icon, and tabs that can shrink like Chrome's
 
 ## Options
 
-- `width`: one of `default`, `large`, `larger`; default `default`
+- `width` (one of `default`, `large`, `larger`): Pinned tab width: default is the Firefox width, large 38px, larger 40px as in Chrome (both also let tabs shrink more).
 
 ## Screenshots
 

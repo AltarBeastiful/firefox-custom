@@ -14,7 +14,7 @@ LAYOUTS = {"azerty"}
 # field name -> expected type
 REQUIRED = {
     "id": str, "title": str, "description": str, "category": str,
-    "platforms": list, "root": bool, "default": bool,
+    "platforms": list, "root": bool,
     "tested_versions": list, "requires": list, "conflicts": list,
 }
 
@@ -103,6 +103,9 @@ def option_value_error(opt: dict, value):
     """Why `value` is not valid for option declaration `opt`, or None."""
     kind = opt["type"]
     ok = isinstance(value, OPTION_TYPES[kind]) and not isinstance(value, bool)
+    # nan compares false with everything and the bounds are finite, so this refuses inf and nan too
+    if kind == "number" and not (ok and opt["min"] <= value <= opt["max"]):
+        return f"must be a number from {opt['min']} to {opt['max']}, not {value!r}"
     if not ok:
         return f"must be a {kind}"
     if kind == "enum" and value not in opt["choices"]:
@@ -116,12 +119,18 @@ def check_option(folder: Path, name: str, opt) -> None:
     where = f"{folder.name}: option '{name}'"
     if not isinstance(opt, dict) or opt.get("type") not in OPTION_TYPES:
         raise ManifestError(f"{where} needs a type of enum, number or string")
-    if "default" not in opt:
-        raise ManifestError(f"{where} is missing 'default'")
+    description = opt.get("description")
+    if not isinstance(description, str) or not description.strip():
+        raise ManifestError(f"{where} needs a 'description'")
+    if not isinstance(opt.get("advanced", False), bool):
+        raise ManifestError(f"{where}: 'advanced' must be true or false")
+    if opt["type"] == "number":
+        bounds = [opt.get("min"), opt.get("max")]
+        finite = all(isinstance(b, (int, float)) and not isinstance(b, bool)
+                     and float("-inf") < b < float("inf") for b in bounds)
+        if not finite or bounds[0] > bounds[1]:
+            raise ManifestError(f"{where} needs finite numbers 'min' and 'max', min not above max")
     if opt["type"] == "enum":
         choices = opt.get("choices")
         if not isinstance(choices, list) or not choices or not all(isinstance(c, str) for c in choices):
             raise ManifestError(f"{where} needs a non-empty list of 'choices'")
-    problem = option_value_error(opt, opt["default"])
-    if problem:
-        raise ManifestError(f"{where}: default {problem}")

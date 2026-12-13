@@ -4,31 +4,48 @@ description = "As in Chrome, the address bar completes what you mean: a page who
 category = "address bar"
 platforms = ["linux", "windows", "macos"]
 root = true
-default = true
 tested_versions = ["162.0"]
 requires = []
 conflicts = []
 
 [options.threshold]
 type = "number"
-default = 2
+description = "Times you must have picked a page for exactly the typed text before it wins."
+min = 1
+max = 100
+advanced = true
 
 [options.min_chars]
 type = "number"
-default = 3
+description = "Characters to type before a habit can complete."
+min = 1
+max = 20
+advanced = true
 
 [options.min_visits]
 type = "number"
-default = 10
+description = "Visits a page needs to count as a habit."
+min = 1
+max = 10000
+advanced = true
 
 [options.min_days]
 type = "number"
-default = 3
+description = "Different days a page must be visited on to count as a habit."
+min = 1
+max = 365
+advanced = true
 
 [options.prefix_picks]
 type = "number"
-default = 3
+description = "Picks for the typed text, or a longer one, that make a site eligible."
+min = 1
+max = 100
+advanced = true
 
 [options.ratio]
 type = "number"
-default = 2
+description = "How many times more uses the winning site needs than any other."
+min = 1
+max = 100
+advanced = true

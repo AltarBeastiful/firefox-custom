@@ -29,7 +29,6 @@ description = "One sentence on what changes, as seen by the user."
 category = "tabs"              # tabs, menus, address bar, toolbar, colors, keyboard, new tab, privacy, startup
 platforms = ["linux", "windows", "macos"]
 root = false                   # true exactly when the feature has an autoconfig.js
-default = true                 # on by default in the wizard
 tested_versions = ["161.0"]    # Firefox versions it was verified on; others get a warning
                                 # entries: "161" or "161.0" (any 161.x), or "160-165" (inclusive majors)
 requires = []                  # ids of features that must also be on
@@ -48,21 +47,27 @@ is an invalid manifest.
 ## Options
 
 Declare options as tables under `[options]`. Each has a `type` (`enum`, `number` or
-`string`) and a `default`; an enum also lists its `choices`.
+`string`) and a `description`, shown by the wizard and the catalogue. An enum also lists its
+`choices`; a number has a `min` and a `max` (both allowed). An option with `advanced = true` is
+not asked by the wizard; a config can still set it.
 
 ```toml
 [options.width]
 type = "enum"
+description = "Width of pinned tabs."
 choices = ["default", "large", "larger"]
-default = "default"
 
 [options.delay]
 type = "number"
-default = 3
+description = "Seconds before the toast closes."
+min = 1
+max = 10
+advanced = true
 ```
 
-Users set values in their config (`[options.my-feature]` then `width = "large"`) or
-a preset.
+Manifests give no default values: presets do. Users set values in their config
+(`[options.my-feature]` then `width = "large"`) or in a preset it extends, and `install` stops,
+naming the option, when an enabled feature has a value set in neither.
 
 - Enum options select files: the installer also reads `options/width/large/prefs.js`
   (and `chrome.css`, `autoconfig.js`, `keys.json`) after the feature's own file.
@@ -86,7 +91,9 @@ needs are removed on the next install or on uninstall.
 
 A preset in `firefox_custom/presets/` lists features and option values under `[features]` and
 `[options.<id>]`; configs pick one with `extends = "name"`. To add a feature to
-the Chrome-parity set, add `my-feature = true` to `firefox_custom/presets/chrome-parity.toml`.
+the Chrome-parity set, add `my-feature = true` to `firefox_custom/presets/chrome-parity.toml`,
+with a value for each of its options under `[options.my-feature]`. A feature is on by default
+exactly when the preset lists it.
 
 ## Documenting
 

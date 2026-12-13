@@ -4,7 +4,6 @@ description = "The address bar, bookmarks and history show the last favicon a pa
 category = "address bar"
 platforms = ["linux", "windows", "macos"]
 root = true
-default = true
 tested_versions = ["161.0"]
 requires = []
 conflicts = []

@@ -4,12 +4,11 @@ description = "Narrower pinned tabs with a centred icon, and tabs that can shrin
 category = "tabs"
 platforms = ["linux", "windows", "macos"]
 root = false
-default = true
 tested_versions = ["161.0"]
 requires = []
 conflicts = []
 
 [options.width]
 type = "enum"
+description = "Pinned tab width: default is the Firefox width, large 38px, larger 40px as in Chrome (both also let tabs shrink more)."
 choices = ["default", "large", "larger"]
-default = "default"
