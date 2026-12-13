@@ -74,8 +74,13 @@ Re-running the same config changes nothing, and no profile is ever created.
   `--no-autoconfig` to skip it. **Snap Firefox does not support autoconfig**. The Firefox
   install is the one the profile last ran with; `--install-dir` overrides it.
 - **Uninstall** restores replaced files exactly and takes the prefs it set out of
-  `prefs.js` (with Firefox closed). Shared files (autoconfig, the ICC profile) stay while
-  another profile still uses them.
+  `prefs.js` (with Firefox closed).
+- **Shared files.** One `mozilla.cfg` serves every profile of a Firefox install: an
+  install adds or replaces its own features' scripts and keeps the others. It and its
+  loader are removed when the last customized profile in your `profiles.ini` is
+  uninstalled; the generated color profile once no profile there wants it. Two limits: a profile
+  installed by path outside `profiles.ini` is not counted, and another OS user of the
+  same Firefox must run `install` again after that last uninstall.
 - **Coming from 0.3.0?** Remove it first with
   `uvx firefox-custom@0.3.0 uninstall --all-profiles`; this version refuses to work over it.
 - **Firefox versions.** Each feature lists the versions it was tested on

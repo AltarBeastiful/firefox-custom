@@ -138,7 +138,7 @@ def install(args) -> int:
     for target, firefox in zip(targets, installs):
         ff_profiles.report_profile(target, len(targets))
         try:
-            record.apply(target.path, plan, firefox, autoconfig)
+            record.apply(target.path, plan, firefox, autoconfig, others=other_profiles(args, target))
         except system.PrivilegedCommandError as e:
             failed = e
             print(f"error: {e}\nthe profile part is installed, but the scripts did not reach "
@@ -154,10 +154,7 @@ def check_records(args, targets, installs) -> None:
     """Refuse records of a newer format and anything a v0.3.0 install left behind."""
     for target in targets:
         record.inspect(target.path)
-    try:
-        listed = [p.path for p in ff_profiles.list_profiles(firefox_dir(args)) if p.path.is_dir()]
-    except ff_profiles.ProfileError:
-        listed = []
+    listed = [p.path for p in listed_profiles(args)]
     record.check_old_installs(listed + [t.path for t in targets], installs)
 
 
@@ -263,15 +260,16 @@ def uninstall(args) -> int:
         check_records(args, targets, installs)
     except record.RecordError as e:
         return fail(e)
-    still_using = other_customized_profiles(args, targets)
     failed = False
     for target, firefox in zip(targets, installs):
         ff_profiles.report_profile(target, len(targets))
         try:
-            record.remove(target.path, firefox, shared=not still_using, clean_prefs=not running)
+            record.remove(target.path, firefox, others=other_profiles(args, target),
+                          clean_prefs=not running)
         except system.PrivilegedCommandError as e:
             failed = True
             fail(e)
+    still_using = other_customized_profiles(args, targets)
     if targets and still_using:
         names = ", ".join(p.name for p in still_using)
         print(f"kept the shared autoconfig and assets: profile {names} still has features installed "
@@ -287,14 +285,23 @@ def recorded_firefox(profile: Path, args):
     return found.firefox
 
 
-def other_customized_profiles(args, targets) -> list:
-    """Profiles from profiles.ini, outside `targets`, that still have a record."""
+def listed_profiles(args) -> list:
+    """This OS user's profiles: those in profiles.ini whose folder exists."""
     try:
-        known = ff_profiles.list_profiles(firefox_dir(args))
+        return [p for p in ff_profiles.list_profiles(firefox_dir(args)) if p.path.is_dir()]
     except ff_profiles.ProfileError:
         return []
+
+
+def other_profiles(args, target) -> list:
+    """The folders of this OS user's profiles other than `target`: they share its shared files."""
+    return [p.path for p in listed_profiles(args) if p.path.resolve() != target.path.resolve()]
+
+
+def other_customized_profiles(args, targets) -> list:
+    """Profiles from profiles.ini, outside `targets`, that still have features installed."""
     done = {t.path.resolve() for t in targets}
-    return [p for p in known if p.path.is_dir() and p.path.resolve() not in done and is_customized(p)]
+    return [p for p in listed_profiles(args) if p.path.resolve() not in done and is_customized(p)]
 
 
 def status(args) -> int:

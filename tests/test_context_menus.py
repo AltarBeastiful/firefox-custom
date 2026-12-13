@@ -32,12 +32,15 @@ class ContextMenuTests(CliTestCase):
         self.assertIn('toolkit.legacyUserProfileCustomizations.stylesheets',
                       (self.sandbox.profile / "user.js").read_text(encoding="utf-8"))
 
-    def test_disabling_removes_both_parts(self):
+    def test_disabling_removes_the_menu_css_and_uninstall_removes_the_script(self):
         self.install()
         result = self.install(enabled=False)
         self.assertEqual(0, result.returncode, result.stderr)
-        self.assertFalse(self.cfg.exists())
+        self.assertIn("context-translate-page", self.cfg.read_text(encoding="utf-8"))
         self.assertFalse(self.css.exists() and "#contentAreaContextMenu" in self.css.read_text(encoding="utf-8"))
+        self.sandbox.run("uninstall", "--profile", str(self.sandbox.profile),
+                         "--install-dir", str(self.sandbox.install_dir))
+        self.assertFalse(self.cfg.exists())
 
     def test_feature_is_in_chrome_parity_preset(self):
         cfg = self.sandbox.write("config.toml", 'extends = "chrome-parity"\n')

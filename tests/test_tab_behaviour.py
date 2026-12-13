@@ -66,11 +66,12 @@ class HideAutoplayIconTests(TabBehaviourCase):
 
 
 class PinnedCloseTests(TabBehaviourCase):
-    def test_enabling_installs_script_and_disabling_removes_payload(self):
+    def test_enabling_installs_script_and_uninstall_removes_it(self):
         self.assertEqual(0, self.feature_on("pinned-tab-close").returncode)
         self.assertIn("Press Ctrl+W again to close the pinned tab", self.cfg)
         self.assertIn("feature: pinned-tab-close", self.cfg)
-        self.assertEqual(0, self.feature_on("pinned-tab-close", False).returncode)
+        self.assertEqual(0, self.sandbox.run("uninstall", "--profile", str(self.sandbox.profile),
+                                             "--install-dir", str(self.sandbox.install_dir)).returncode)
         self.assertFalse((self.sandbox.install_dir / "mozilla.cfg").exists())
 
     def test_works_alongside_tab_width(self):

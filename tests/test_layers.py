@@ -209,7 +209,7 @@ class AutoconfigTests(LayerCase):
         self.cmd("uninstall")
         self.assertEqual("// someone else's\n", self.cfg.read_text(encoding="utf-8"))
 
-    def test_rerun_is_idempotent_and_dropping_feature_removes_cfg(self):
+    def test_rerun_is_idempotent_and_dropping_feature_keeps_its_script(self):
         self.install(["a"])
         first = self.cfg.read_text(encoding="utf-8")
         self.install(["a"])
@@ -217,8 +217,8 @@ class AutoconfigTests(LayerCase):
         self.assertEqual([], self.backups("mozilla.cfg"))
         self.feature("p", {"chrome.css": "#p {}\n"})
         self.install(["p"])
-        self.assertFalse(self.cfg.exists())
-        self.assertEqual(1, len(self.backups("mozilla.cfg")))
+        # mozilla.cfg is shared with other profiles; it goes with the last uninstall.
+        self.assertEqual(first, self.cfg.read_text(encoding="utf-8"))
 
     def test_generated_js_passes_node_syntax_check(self):
         import shutil

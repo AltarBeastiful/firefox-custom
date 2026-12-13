@@ -186,9 +186,32 @@ def has_format_line(path: Path) -> bool:
         return False
 
 
+FEATURE_HEADER = "// ===== feature: {} ====="
+FEATURE_HEADER_RE = re.compile("^" + re.escape(FEATURE_HEADER).replace(r"\{\}", "(.+)") + "$")
+
+
+def cfg_scripts(text: str) -> list:
+    """The (feature id, script) pairs of a mozilla.cfg written by render_cfg, in file order."""
+    scripts = []
+    for line in text.splitlines():
+        m = FEATURE_HEADER_RE.match(line)
+        if m:
+            scripts.append((m[1], []))
+        elif scripts:
+            scripts[-1][1].append(line)
+    return [(fid, "\n".join(lines)) for fid, lines in scripts]
+
+
+def merge_scripts(kept: list, new: list) -> list:
+    """`kept` with each feature of `new` replaced in place, or appended when absent."""
+    merged = dict(kept)
+    merged.update(new)
+    return list(merged.items())
+
+
 def render_cfg(scripts: list) -> str:
     """mozilla.cfg: Firefox skips its first line, so the mark comes first, then the format."""
     parts = [CFG_MARK, CFG_FORMAT_LINE]
     for fid, js in scripts:
-        parts += [f"// ===== feature: {fid} =====", js.rstrip("\n")]
+        parts += [FEATURE_HEADER.format(fid), js.rstrip("\n")]
     return "\n".join(parts) + "\n"

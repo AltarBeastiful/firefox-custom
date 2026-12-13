@@ -104,7 +104,7 @@ class RemoveTests(RecordCase):
         plan = self.plan(**{"alt-no-menu": {}})
         plan.css = ["#a {}"]
         self.apply(plan)
-        record.remove(self.profile, self.firefox(), shared=True)
+        record.remove(self.profile, self.firefox())
         self.assertEqual(self.USER, self.read("user.js"))
         self.assertEqual("#mine {}", self.read("chrome/userChrome.css"))
         self.assertIsNone(record.inspect(self.profile))
@@ -121,7 +121,7 @@ class RemoveTests(RecordCase):
             'user_pref("my.own", 1);\n'
             'user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);\n'
             'user_pref("ui.key.menuAccessKeyFocuses", false);\n', encoding="utf-8")
-        record.remove(self.profile, self.firefox(), shared=True)
+        record.remove(self.profile, self.firefox())
         text = self.read("prefs.js")
         self.assertNotIn("toolkit.legacyUserProfileCustomizations", text)
         self.assertIn('user_pref("my.own", 1);', text)
@@ -133,14 +133,64 @@ class RemoveTests(RecordCase):
         copied = 'user_pref("ui.key.menuAccessKeyFocuses", false);\n'
         (self.profile / "prefs.js").write_text(copied, encoding="utf-8")
         with mock.patch("sys.stderr"):
-            record.remove(self.profile, self.firefox(), shared=True, clean_prefs=False)
+            record.remove(self.profile, self.firefox(), clean_prefs=False)
         self.assertEqual(copied, self.read("prefs.js"))
         self.assertFalse(record.is_customized(self.profile))
         self.assertIsNone(self.read("user.js"))
-        record.remove(self.profile, self.firefox(), shared=True)
+        record.remove(self.profile, self.firefox())
         self.assertEqual("", self.read("prefs.js").strip())
         self.assertIsNone(record.inspect(self.profile))
 
+
+class SharedFilesTests(RecordCase):
+    def scripted(self, **scripts):
+        plan = self.plan(**{fid: {} for fid in scripts})
+        plan.scripts = list(scripts.items())
+        return plan
+
+    def cfg(self):
+        return self.firefox().cfg.read_text(encoding="utf-8")
+
+    def test_a_script_of_a_feature_this_install_does_not_have_is_left_unchanged(self):
+        other = self.root / "other"
+        other.mkdir()
+        record.apply(other, self.scripted(mine="// from my own feature_dirs\n"), self.firefox())
+        self.apply(self.scripted(a="// a\n"))
+        self.assertIn("// ===== feature: mine =====\n// from my own feature_dirs\n", self.cfg())
+        self.assertIn("// ===== feature: a =====\n// a\n", self.cfg())
+
+    def test_a_script_of_a_feature_this_install_has_is_replaced_with_this_version(self):
+        self.apply(self.scripted(a="// old a\n", b="// b\n"))
+        self.apply(self.scripted(a="// new a\n"))
+        self.assertEqual(system.CFG_MARK + "\n" + system.CFG_FORMAT_LINE + "\n"
+                         "// ===== feature: a =====\n// new a\n"
+                         "// ===== feature: b =====\n// b\n", self.cfg())
+
+    def test_shared_files_stay_while_another_profile_is_customized(self):
+        other = self.root / "other"
+        other.mkdir()
+        plan = self.scripted(a="// a\n")
+        plan.assets = ["srgb-gamma22-firefox.icc"]
+        record.apply(other, plan, self.firefox())
+        self.apply(plan, others=[other])
+        record.remove(self.profile, self.firefox(), others=[other])
+        self.assertTrue(self.firefox().cfg.exists())
+        self.assertTrue((self.root / "data" / "icc" / "srgb-gamma22-firefox.icc").exists())
+        record.remove(other, self.firefox(), others=[self.profile])
+        self.assertFalse(self.firefox().cfg.exists())
+        self.assertFalse(self.firefox().loader.exists())
+        self.assertFalse((self.root / "data" / "icc" / "srgb-gamma22-firefox.icc").exists())
+
+
+    def test_the_color_profile_stays_while_another_profile_s_record_cannot_be_read(self):
+        other = self.root / "other"
+        other.mkdir()
+        plan = self.plan(**{"gamma22-colors": {}})
+        plan.assets = ["srgb-gamma22-firefox.icc"]
+        record.apply(other, plan, self.firefox())
+        (other / "firefox-custom.json").write_text('{"format": 99}', encoding="utf-8")
+        self.apply(self.plan(**{"alt-no-menu": {}}), others=[other])
+        self.assertTrue((self.root / "data" / "icc" / "srgb-gamma22-firefox.icc").exists())
 
 class FirefoxInstallTests(RecordCase):
     def compatibility(self, platform_dir):

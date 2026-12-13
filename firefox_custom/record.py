@@ -337,48 +337,75 @@ def _save(profile: Path, data: dict) -> None:
 
 
 # ---- shared files (mozilla.cfg, its loader, generated assets)
+#
+# They are shared by the profiles of this OS user (`others` below: the profiles listed in its
+# profiles.ini, the one being changed left out). An install adds to them and never takes away
+# what another profile may use; they are removed with the last customized profile.
 
-def _apply_assets(names: list, profile: Path) -> None:
-    ff_assets.apply(names, lambda path: backup(profile, path))
+def _wanted_by(others: list) -> list:
+    """Asset names the records of `others` still want (all of them, for a record we cannot read)."""
+    names = []
+    for other in others:
+        try:
+            data = _load(other)
+        except RecordError:
+            data = {"features": True, "assets": list(ff_assets.ASSETS)}
+        if data and data.get("features"):
+            names += data.get("assets", [])
+    return names
 
 
-def _apply_autoconfig(firefox: system.Install | None, scripts: list, profile: Path) -> bool:
-    """Write or remove mozilla.cfg and its loader; True when `scripts` are in mozilla.cfg."""
+def _apply_shared_assets(names: list, others: list, profile: Path) -> None:
+    """Generate the assets `names` and those `others` want; remove the rest of ours."""
+    wanted = list(dict.fromkeys([*names, *_wanted_by(others)]))
+    ff_assets.apply(wanted, lambda path: backup(profile, path))
+
+
+def _add_scripts(firefox: system.Install | None, scripts: list, profile: Path) -> bool:
+    """Add or replace `scripts` in mozilla.cfg, keeping the others; True when they are in it."""
+    if not scripts:
+        return True
     if firefox is None:
-        if scripts:
-            system.warn("no Firefox install directory found; root features skipped "
-                        "(pass --install-dir)")
-        return not scripts
+        system.warn("no Firefox install directory found; root features skipped (pass --install-dir)")
+        return False
     if not firefox.supports_autoconfig:
-        if scripts:
-            system.warn("snap Firefox does not support autoconfig; "
-                        "skipping root features (profile layer still applied)")
-        return not scripts
-    targets = {firefox.cfg: system.render_cfg(scripts) if scripts else None,
-               firefox.loader: system.LOADER if scripts else None}
-    for path in targets:
+        system.warn("snap Firefox does not support autoconfig; "
+                    "skipping root features (profile layer still applied)")
+        return False
+    for path in (firefox.cfg, firefox.loader):
         if path.exists() and not system.is_ours(path):
-            if scripts:
-                system.warn(f"{path} exists and is not ours; root features skipped")
-            return not scripts
+            system.warn(f"{path} exists and is not ours; root features skipped")
+            return False
+    kept = system.cfg_scripts(_read_text(firefox.cfg) or "")
+    targets = {firefox.cfg: system.render_cfg(system.merge_scripts(kept, scripts)),
+               firefox.loader: system.LOADER}
     for path, text in targets.items():
         old = _read_text(path)
         if old == text:
             continue
         if old is not None:
             backup(profile, path)
-        if text is None:
-            system.remove_file(path)
-        else:
-            system.write_file(path, text)
+        system.write_file(path, text)
     return True
+
+
+def _remove_scripts(firefox: system.Install, profile: Path) -> None:
+    """Remove mozilla.cfg and its loader, when they are ours."""
+    if not firefox.supports_autoconfig:
+        return
+    for path in (firefox.cfg, firefox.loader):
+        if path.exists() and system.is_ours(path):
+            backup(profile, path)
+            system.remove_file(path)
 
 
 # ---- the three operations
 
-def apply(profile: Path, plan: Plan, firefox: system.Install | None, autoconfig: bool = True) -> Record:
-    """Install `plan` into `profile`; the shared files follow it (scripts only with `autoconfig`).
+def apply(profile: Path, plan: Plan, firefox: system.Install | None, autoconfig: bool = True,
+          others: list = ()) -> Record:
+    """Install `plan` into `profile`, adding its scripts (only with `autoconfig`) and assets.
 
+    `others` are the other profiles of this OS user: the assets their records want are kept.
     Profile files are written first and the record last, also when a step fails: if writing
     mozilla.cfg fails (system.PrivilegedCommandError, raised once the record is written), the
     record says the scripts are not in mozilla.cfg and a later apply finishes the job.
@@ -388,16 +415,17 @@ def apply(profile: Path, plan: Plan, firefox: system.Install | None, autoconfig:
     in_cfg = False
     try:
         changing.apply_files(plan)
-        _apply_assets(plan.assets, profile)
+        _apply_shared_assets(plan.assets, others, profile)
         in_cfg = not plan.scripts
         if autoconfig:
-            in_cfg = _apply_autoconfig(firefox, plan.scripts, profile)
+            in_cfg = _add_scripts(firefox, plan.scripts, profile)
     finally:
         # Saved even when a step failed, so a re-run knows this profile and finishes the job.
         data.update({
             "format": FORMAT,
             "version": __version__,
             "features": plan.features,
+            "assets": plan.assets,
             "firefox": firefox and {"path": str(firefox.path), "kind": firefox.kind,
                                     "config_dir": str(firefox.config_dir)},
             "scripts_in_cfg": in_cfg,
@@ -408,9 +436,12 @@ def apply(profile: Path, plan: Plan, firefox: system.Install | None, autoconfig:
     return found
 
 
-def remove(profile: Path, firefox: system.Install | None, shared: bool, clean_prefs: bool = True) -> None:
-    """Undo what was installed into `profile`; with `shared`, also remove the shared files.
+def remove(profile: Path, firefox: system.Install | None, others: list = (), clean_prefs: bool = True) -> None:
+    """Undo what was installed into `profile`.
 
+    `others` are the other profiles of this OS user. Assets no record of theirs wants are
+    removed; mozilla.cfg and its loader go once none of them is customized, from `firefox` and
+    from the Firefox install each of them last ran with.
     Our pref names are taken out of prefs.js only with `clean_prefs` (Firefox must be closed);
     otherwise a record with no features keeps what is needed to do it on a later remove.
     """
@@ -428,7 +459,11 @@ def remove(profile: Path, firefox: system.Install | None, shared: bool, clean_pr
                         "scripts_in_cfg": True, "restore": {"prefs": prefs}})
     if (clean_prefs or not prefs) and _record_path(profile).exists():
         _record_path(profile).unlink()
-    if shared:
-        _apply_assets([], profile)
-        if firefox is not None and firefox.supports_autoconfig:
-            _apply_autoconfig(firefox, [], profile)
+    _apply_shared_assets([], others, profile)
+    if not any(is_customized(o) for o in others):
+        installs = {}
+        for install in [firefox, *(firefox_install(o) for o in others)]:
+            if install is not None:
+                installs.setdefault(install.cfg, install)
+        for install in installs.values():
+            _remove_scripts(install, profile)

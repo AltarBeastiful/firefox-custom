@@ -211,3 +211,63 @@ class SharedLayerScopeTests(ProfileCase):
         self.put(elsewhere)
         self.sandbox.run("uninstall", "--profile", str(elsewhere), "--install-dir", str(self.install_dir))
         self.assertFalse(self.icc.exists())
+
+
+class SharedFilesKeepOthersTests(ProfileCase):
+    FULL = "[features]\ngamma22-colors = true\ncontext-menus = true\n"
+    SMALL = "[features]\nalt-no-menu = true\n"
+
+    def setUp(self):
+        super().setUp()
+        self.install_dir = self.sandbox.install_dir
+        self.cfg = self.install_dir / "mozilla.cfg"
+        self.icc = self.sandbox.data_dir / "icc" / "srgb-gamma22-firefox.icc"
+
+    def put(self, profile, config, install_dir=None):
+        r = self.install("--profile", str(profile), "--install-dir", str(install_dir or self.install_dir),
+                         config=config)
+        self.assertEqual(0, r.returncode, r.stderr)
+
+    def remove(self, profile):
+        r = self.sandbox.run("uninstall", "--firefox-dir", str(self.ff), "--profile", str(profile),
+                             "--install-dir", str(self.install_dir))
+        self.assertEqual(0, r.returncode, r.stderr)
+        return r
+
+    def test_a_small_config_on_b_keeps_a_s_scripts_and_color_profile(self):
+        self.put(self.default, self.FULL)
+        self.put(self.work, self.SMALL)
+        self.assertIn("feature: context-menus", self.cfg.read_text(encoding="utf-8"))
+        self.assertTrue(self.icc.exists())
+
+    def test_the_color_profile_goes_once_no_record_wants_it(self):
+        self.put(self.default, self.FULL)
+        self.put(self.work, self.FULL)
+        self.put(self.default, self.SMALL)
+        self.assertTrue(self.icc.exists())
+        self.remove(self.work)
+        self.assertFalse(self.icc.exists())
+        self.assertTrue(self.cfg.exists())
+        self.remove(self.default)
+        self.assertFalse(self.cfg.exists())
+        self.assertFalse((self.install_dir / "defaults" / "pref" / "autoconfig.js").exists())
+
+    def test_with_two_firefox_installs_each_profile_s_scripts_go_to_its_own(self):
+        other_dir = self.sandbox.root / "firefox-beta"
+        other_dir.mkdir()
+        for profile, firefox in ((self.default, self.install_dir), (self.work, other_dir)):
+            (profile / "compatibility.ini").write_text(
+                f"[Compatibility]\nLastPlatformDir={firefox}\n", encoding="utf-8")
+        both = "[features]\ncontext-menus = true\naddress-bar-favicon = true\n"
+        for profile, config in ((self.default, self.FULL), (self.work, both)):
+            r = self.install("--profile", str(profile), config=config)
+            self.assertEqual(0, r.returncode, r.stderr)
+        mine, beta = self.cfg.read_text(encoding="utf-8"), (other_dir / "mozilla.cfg").read_text(encoding="utf-8")
+        self.assertNotIn("feature: address-bar-favicon", mine)
+        self.assertIn("feature: address-bar-favicon", beta)
+        self.assertIn("feature: context-menus", mine)
+        for profile in (self.work, self.default):
+            r = self.sandbox.run("uninstall", "--firefox-dir", str(self.ff), "--profile", str(profile))
+            self.assertEqual(0, r.returncode, r.stderr)
+        self.assertFalse(self.cfg.exists())
+        self.assertFalse((other_dir / "mozilla.cfg").exists())

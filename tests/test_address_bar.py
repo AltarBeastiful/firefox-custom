@@ -75,7 +75,6 @@ class AddressBarTests(AddressBarBase):
         self.install(**{"address-bar-favicon": True, "urlbar-tweaks": True})
         result = self.install(**{"address-bar-favicon": False, "urlbar-tweaks": True})
         self.assertEqual(0, result.returncode, result.stderr)
-        self.assertEqual("", self.cfg.strip())
         self.assertNotIn(".searchmode-switcher", self.css)
         self.assertIn("browser.urlbar.suggest.trending", self.user_js)
         result = self.install(**{"address-bar-favicon": True, "urlbar-tweaks": False})
