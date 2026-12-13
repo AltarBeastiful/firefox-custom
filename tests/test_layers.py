@@ -17,9 +17,9 @@ conflicts = []
 
 class LayerCase(CliTestCase):
     def feature(self, fid, files=None, platforms='["linux", "windows", "macos"]', root="false",
-                tested='["161.0"]', extra=""):
+                tested='["161.0"]', manifest_extra=""):
         self.sandbox.write(f"feats/{fid}/manifest.toml",
-                           MANIFEST.format(id=fid, platforms=platforms, root=root, tested=tested) + extra)
+                           MANIFEST.format(id=fid, platforms=platforms, root=root, tested=tested) + manifest_extra)
         for name, text in (files or {}).items():
             self.sandbox.write(f"feats/{fid}/{name}", text)
 
@@ -289,7 +289,7 @@ class FeatureSwitchTests(LayerCase):
         self.assertIn("b();", self.cfg.read_text(encoding="utf-8"))  # other profiles may use it
 
     def test_option_values_of_a_switched_on_feature_are_prefs(self):
-        self.feature("o", {"autoconfig.js": "o();\n"}, root="true", extra=OPTIONS)
+        self.feature("o", {"autoconfig.js": "o();\n"}, root="true", manifest_extra=OPTIONS)
         result = self.install(["o"], config_extra="[options.o]\nsize = 2.5\nword = \"hi\"\n")
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertIn('user_pref("firefox-custom.o.size", "2.5");', self.user_js)
@@ -303,7 +303,7 @@ class FeatureSwitchTests(LayerCase):
         self.assertNotIn('user_pref("firefox-custom.a.enabled", true);', self.user_js)
 
     def test_a_script_using_option_substitution_is_refused(self):
-        self.feature("o", {"autoconfig.js": "o({{size}});\n"}, root="true", extra=OPTIONS)
+        self.feature("o", {"autoconfig.js": "o({{size}});\n"}, root="true", manifest_extra=OPTIONS)
         result = self.install(["o"], config_extra="[options.o]\nsize = 2\nword = \"hi\"\n")
         self.assertNotEqual(0, result.returncode)
         self.assertIn("firefox-custom.o.size", result.stderr)
@@ -522,30 +522,32 @@ MODE_OPTION = '[options.mode]\ntype = "enum"\nchoices = ["x"]\ndescription = "d"
 
 
 class RootFlagTests(LayerCase):
-    def rejected(self, fid="a"):
+    def rejected(self, must_be, fid="a"):
         result = self.install([fid])
         self.assertNotEqual(0, result.returncode)
-        self.assertIn(f"{fid}: field 'root'", result.stderr)
+        has = "an" if must_be == "true" else "no"
+        self.assertIn(f"{fid}: field 'root' must be {must_be}: the feature has {has} autoconfig.js",
+                      result.stderr)
         self.assertFalse(self.css.exists())
 
     def test_root_without_a_script_is_rejected(self):
         self.feature("a", {"chrome.css": "#a {}\n"}, root="true")
-        self.rejected()
+        self.rejected("false")
 
     def test_a_script_without_root_is_rejected(self):
         self.feature("a", {"chrome.css": "#a {}\n", "autoconfig.js": "// a\n"})
-        self.rejected()
+        self.rejected("true")
 
     def test_a_script_under_options_counts(self):
-        self.feature("a", {"options/mode/x/autoconfig.js": "// x\n"}, root="true", extra=MODE_OPTION)
+        self.feature("a", {"options/mode/x/autoconfig.js": "// x\n"}, root="true", manifest_extra=MODE_OPTION)
         result = self.install(["a"], config_extra='[options.a]\nmode = "x"\n')
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertIn("// x", self.cfg.read_text(encoding="utf-8"))
 
     def test_a_script_under_options_without_root_is_rejected(self):
-        self.feature("a", {"options/mode/x/autoconfig.js": "// x\n"}, extra=MODE_OPTION)
-        self.rejected()
+        self.feature("a", {"options/mode/x/autoconfig.js": "// x\n"}, manifest_extra=MODE_OPTION)
+        self.rejected("true")
 
-    def test_a_script_no_declared_choice_selects_does_not_count(self):
-        self.feature("a", {"options/mode/y/autoconfig.js": "// y\n"}, root="true", extra=MODE_OPTION)
-        self.rejected()
+    def test_a_script_under_an_undeclared_choice_does_not_count(self):
+        self.feature("a", {"options/mode/y/autoconfig.js": "// y\n"}, root="true", manifest_extra=MODE_OPTION)
+        self.rejected("false")

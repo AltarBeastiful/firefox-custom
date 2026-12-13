@@ -132,6 +132,14 @@ class WizardTests(WizardCase):
         self.assertNotIn("autoconfig", self.written())
         self.assertTrue(self.cfg_file().exists())
 
+    def test_a_stylesheet_only_feature_does_not_ask_for_root(self):
+        self.sandbox.write("cfg/presets/mine.toml", "[features]\ntab-sound-indicator = true\n")
+        self.sandbox.write("cfg/profiles/abc.default-release.toml", 'extends = "mine"\n')
+        r = self.wizard("", "", "", extra=("--profile", "default"), command="configure")
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertRegex(r.stdout, r"\[x\] tab-sound-indicator\n")
+        self.assertNotIn("Apply the autoconfig steps", r.stdout)
+
     def test_declining_root_gives_a_profile_only_install(self):
         r = self.wizard("", "", "n", "")
         self.assertEqual(0, r.returncode, r.stderr)

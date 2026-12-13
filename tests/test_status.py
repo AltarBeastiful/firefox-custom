@@ -110,7 +110,7 @@ class StatusTests(LayerCase):
     def test_a_feature_with_an_option_this_version_added_is_reported(self):
         self.install()
         self.feature("a", {"autoconfig.js": "// a\n"}, root="true",
-                     extra='[options.size]\ntype = "number"\ndescription = "S"\nmin = 1\nmax = 9\n')
+                     manifest_extra='[options.size]\ntype = "number"\ndescription = "S"\nmin = 1\nmax = 9\n')
         out = self.status()
         self.assertIn("a does not match this version", out)
         self.assertIn(FIX, out)
