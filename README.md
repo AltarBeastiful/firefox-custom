@@ -84,7 +84,8 @@ firefox-custom install --config my.toml --all-profiles
 `--config` applies the file to the profiles named by `--profile` or `--all-profiles` (else to
 the one its `profile = "..."` key names, else the one you choose from a list, or the
 default one when not run from a terminal) and saves a copy as each one's
-config, with relative `feature_dirs` made absolute.
+config, with relative `feature_dirs` made absolute. Every key, your own presets and how to
+change options are in [Configuration](docs/configuration.md).
 
 Useful flags: `--profile <name|path>`, `--all-profiles`, `--no-autoconfig`.
 Re-running the same config changes nothing, and no profile is ever created.
@@ -93,7 +94,8 @@ Re-running the same config changes nothing, and no profile is ever created.
 installed with the files on disk: a `mozilla.cfg` removed by a Firefox update, scripts
 that never reached it, a script from another version, a managed block edited by hand. It
 says which root features are running and what to run about each problem, most often
-`firefox-custom install`.
+`firefox-custom install`. After a Firefox update, how to back out, and which Firefox
+packagings get what: [Troubleshooting](docs/configuration.md#troubleshooting).
 
 ## Where it's installed
 
@@ -106,7 +108,8 @@ says which root features are running and what to run about each problem, most of
   folder is not writable. Do not run firefox-custom itself with `sudo`: it refuses.
   If that step fails, the profile part stays installed and re-running `install`
   finishes the job. On Windows, run from an administrator terminal. Pass
-  `--no-autoconfig` to skip it. **Snap and flatpak Firefox get the profile features
+  `--no-autoconfig` to skip it. Root features run with full browser privileges: see the
+  [security note](docs/configuration.md#security). **Snap and flatpak Firefox get the profile features
   only**: root features are skipped, with a message. The Firefox install is the one the
   profile last ran with; `--install-dir` overrides it.
 - **Uninstall** restores replaced files exactly and takes the prefs it set out of
@@ -127,6 +130,7 @@ says which root features are running and what to run about each problem, most of
 
 - [Switching from Chrome](docs/switching-from-chrome.md): shortcuts, imports, extensions
 - [Feature catalogue](docs/features/index.md): every feature, its options and tested versions
+- [Configuration](docs/configuration.md): config keys, presets, troubleshooting, security
 - [Writing features](docs/writing-features.md): the manifest format, for your own or contributed features
 
 ## Development

@@ -3,7 +3,8 @@
 A feature is a folder under `firefox_custom/features/` (or under `~/.config/firefox-custom/features/`,
 or any folder listed in `feature_dirs` of your config). Adding the folder is all it
 takes: the installer, the wizard and the catalogue (`python3 -m firefox_custom docs`)
-all discover it with no other change.
+all discover it with no other change. A feature with a script runs with full browser
+privileges: see the [security note](configuration.md#security).
 
 ## Folder layout
 
