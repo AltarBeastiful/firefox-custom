@@ -1,5 +1,6 @@
 import os
 import time
+import tomllib
 
 from tests.harness import PROFILES_INI, CliTestCase
 
@@ -74,10 +75,12 @@ class SelectionTests(ProfileCase):
         self.assertTrue(self.customized(self.work))
         self.assertFalse(self.customized(self.default))
 
-    def test_cli_overrides_config_profile(self):
-        self.install("--profile", "default", config='profile = "work"\n' + ON)
+    def test_cli_overrides_config_profile_with_a_note(self):
+        for flag in (("--profile", "default"), ("--all-profiles",)):
+            r = self.install(*flag, config='profile = "work"\n' + ON)
+            self.assertEqual(0, r.returncode, r.stderr)
+            self.assertIn('ignored profile = "work"', r.stdout)
         self.assertTrue(self.customized(self.default))
-        self.assertFalse(self.customized(self.work))
 
     def test_all_profiles(self):
         self.assertEqual(0, self.install("--all-profiles").returncode)
@@ -110,6 +113,47 @@ class SelectionTests(ProfileCase):
         self.assertIn("alt-no-menu", s.stdout)
         self.sandbox.run("uninstall", "--firefox-dir", str(self.ff), "--all-profiles")
         self.assertFalse(self.customized(self.work))
+
+
+class SavedCopyTests(ProfileCase):
+    def setUp(self):
+        super().setUp()
+        self.saved = self.sandbox.root / "config" / "profiles"  # the harness's user config dir
+
+    def saved_config(self, folder):
+        return tomllib.loads((self.saved / f"{folder}.toml").read_text(encoding="utf-8"))
+
+    def test_config_is_saved_as_each_named_profiles_config(self):
+        config = ('extends = "chrome-parity"\nautoconfig = false\n[features]\ngamma22-colors = false\n'
+                  '[options.pinned-tab-width]\nwidth = "large"\n'
+                  '[prefs]\n"browser.tabs.warnOnClose" = false\n"my.name" = "\\u00ff \\"q\\""\n"my.n" = 3\n')
+        r = self.install("--all-profiles", config=config)
+        self.assertEqual(0, r.returncode, r.stderr)
+        for folder in ("abc.default-release", "work.profile"):
+            self.assertEqual(tomllib.loads(config), self.saved_config(folder))
+
+    def test_saved_copy_has_no_profile_key(self):
+        r = self.install(config='profile = "work"\n' + ON)
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertNotIn("profile", self.saved_config("work.profile"))
+        self.assertFalse((self.saved / "abc.default-release.toml").exists())
+
+    def test_relative_feature_dirs_become_absolute_and_find_the_same_folders(self):
+        self.sandbox.write("conf/mine/hello/manifest.toml",
+                           'id = "hello"\ntitle = "T"\ndescription = "D"\ncategory = "tabs"\n'
+                           'platforms = ["linux"]\nroot = false\ntested_versions = ["161.0"]\n'
+                           'requires = []\nconflicts = []\n')
+        self.sandbox.write("conf/mine/hello/prefs.js", 'user_pref("hello", true);\n')
+        cfg = self.sandbox.write("conf/my.toml", 'feature_dirs = ["mine"]\n[features]\nhello = true\n')
+        r = self.sandbox.run("install", "--config", str(cfg), "--firefox-dir", str(self.ff), "--profile", "work")
+        self.assertEqual(0, r.returncode, r.stderr)
+        dirs = self.saved_config("work.profile")["feature_dirs"]
+        self.assertEqual([str(self.sandbox.root / "conf" / "mine")], dirs)
+        self.sandbox.run("uninstall", "--firefox-dir", str(self.ff), "--profile", "work")
+        self.assertFalse(self.customized(self.work))
+        r = self.sandbox.run("install", "--firefox-dir", str(self.ff))
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertIn('user_pref("hello", true);', (self.work / "user.js").read_text(encoding="utf-8"))
 
 
 class InteractiveListTests(ProfileCase):

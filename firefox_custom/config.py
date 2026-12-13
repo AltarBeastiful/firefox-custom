@@ -1,6 +1,8 @@
 """Config loading: presets (`extends`), per-user config directory, feature folders."""
+import datetime
 import json
 import os
+import re
 import sys
 import tomllib
 from pathlib import Path
@@ -24,6 +26,83 @@ def user_config_dir() -> Path:
     else:
         base = os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config"
     return Path(base) / "firefox-custom"
+
+
+def profiles_config_dir() -> Path:
+    """Where each configured profile's config lives, one file per profile folder name."""
+    return user_config_dir() / "profiles"
+
+
+def profile_config_path(folder_name: str) -> Path:
+    return profiles_config_dir() / f"{folder_name}.toml"
+
+
+def configured_folders() -> list:
+    """Folder names of the profiles that have a config, sorted."""
+    folder = profiles_config_dir()
+    return sorted(p.stem for p in folder.glob("*.toml") if p.is_file()) if folder.is_dir() else []
+
+
+def saved_copy(data: dict, source: Path) -> dict:
+    """`data` as a profile's own config: no `profile` key, `feature_dirs` absolute (from `source`'s folder)."""
+    copy = {key: value for key, value in data.items() if key != "profile"}
+    if "feature_dirs" in copy:
+        copy["feature_dirs"] = [str(p) for p in feature_dirs(data, source)]
+    return copy
+
+
+def config_text(data: dict, header: str) -> str:
+    return f"# {header}\n" + dump_toml(data)
+
+
+def write_config(path: Path, text: str) -> None:
+    """Write a config's text at `path`, keeping the previous file as `.bak`."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.exists():
+        path.replace(path.with_name(path.name + ".bak"))
+    path.write_text(text, encoding="utf-8")
+
+
+_BARE_KEY = re.compile(r"[A-Za-z0-9_-]+")
+
+
+def _toml_key(key: str) -> str:
+    return key if _BARE_KEY.fullmatch(key) else _toml_string(key)
+
+
+def _toml_string(text: str) -> str:
+    return json.dumps(text, ensure_ascii=False).replace("\x7f", "\\u007f")
+
+
+def toml_value(value) -> str:
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, str):
+        return _toml_string(value)
+    if isinstance(value, (int, float)):
+        return repr(value)
+    if isinstance(value, (datetime.date, datetime.time)):
+        return value.isoformat()
+    if isinstance(value, list) and not any(isinstance(v, dict) for v in value):
+        return "[" + ", ".join(toml_value(v) for v in value) + "]"
+    raise ConfigError(f"cannot save the value {value!r} in a config")
+
+
+def dump_toml(data: dict) -> str:
+    """TOML text of a config: top-level values, then each table (nested as [a.b])."""
+    lines = []
+
+    def table(path: tuple, values: dict) -> None:
+        plain = {k: v for k, v in values.items() if not isinstance(v, dict)}
+        if path and (plain or not values):
+            lines.extend(["", "[" + ".".join(_toml_key(k) for k in path) + "]"])
+        lines.extend(f"{_toml_key(k)} = {toml_value(v)}" for k, v in plain.items())
+        for key, value in values.items():
+            if isinstance(value, dict):
+                table((*path, key), value)
+
+    table((), data)
+    return "\n".join(lines).lstrip("\n") + "\n"
 
 
 def _read(path: Path, what: str) -> dict:
@@ -73,13 +152,21 @@ def merge_table(base: dict, over: dict) -> None:
             base[key] = value
 
 
+def feature_dirs(config: dict, config_path: Path) -> list:
+    """The config's `feature_dirs`, relative ones taken from the config file's folder."""
+    dirs = config.get("feature_dirs", [])
+    if not isinstance(dirs, list) or not all(isinstance(d, str) for d in dirs):
+        raise ConfigError("'feature_dirs' must be a list of folder paths")
+    found = []
+    for d in dirs:
+        p = Path(d).expanduser()
+        found.append(p if p.is_absolute() else config_path.parent / p)
+    return found
+
+
 def feature_search_dirs(config: dict, config_path: Path, core: Path) -> list:
     """Where feature folders are looked up, in priority order."""
-    dirs = []
-    for d in config.get("feature_dirs", []):
-        p = Path(d).expanduser()
-        dirs.append(p if p.is_absolute() else config_path.parent / p)
-    return dirs + [user_config_dir() / "features", core]
+    return feature_dirs(config, config_path) + [user_config_dir() / "features", core]
 
 
 def pref_line(key: str, value) -> str:

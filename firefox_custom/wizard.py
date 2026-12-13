@@ -1,10 +1,9 @@
-"""Interactive wizard: choose features, options, root steps and profile, then write a config."""
-import json
+"""Interactive wizard: choose features, options and root steps; returns the config."""
 import sys
 import tomllib
 from pathlib import Path
 
-from .config import ConfigError, feature_search_dirs, resolve_features, resolve_options, user_config_dir
+from .config import ConfigError, feature_search_dirs, resolve_features, resolve_options
 from .manifest import load_feature, option_value_error
 
 EXTENSIONS = Path(__file__).resolve().parent / "data" / "extensions.toml"
@@ -12,10 +11,6 @@ EXTENSIONS = Path(__file__).resolve().parent / "data" / "extensions.toml"
 
 def load_extensions() -> list:
     return tomllib.loads(EXTENSIONS.read_text(encoding="utf-8")).get("extension", [])
-
-
-def default_config_path() -> Path:
-    return user_config_dir() / "config.toml"
 
 
 def ask(prompt: str) -> str:
@@ -107,24 +102,8 @@ def show_extensions() -> None:
             print(f"      {ext['note']}")
 
 
-def toml_value(value) -> str:
-    if isinstance(value, bool):
-        return "true" if value else "false"
-    return json.dumps(value) if isinstance(value, str) else repr(value)
-
-
-def render_config(features: dict, options: dict, profile: str, autoconfig: bool) -> str:
-    lines = ["# Written by the firefox-custom wizard. Re-run with: install --config <this file>",
-             'extends = "chrome-parity"', f"profile = {toml_value(profile)}",
-             f"autoconfig = {toml_value(autoconfig)}", "", "[features]"]
-    lines += [f'{fid} = {toml_value(on)}' for fid, on in features.items()]
-    for fid, values in options.items():
-        lines += ["", f"[options.{fid}]"] + [f"{n} = {toml_value(v)}" for n, v in values.items()]
-    return "\n".join(lines) + "\n"
-
-
-def run(args, features_dir: Path, platform: str, choose_profile, config_path: Path):
-    """Ask everything, write the config, return its path (raises ConfigError on bad answers)."""
+def run(features_dir: Path, platform: str) -> dict:
+    """Ask about features, options and root steps; return the config (raises ConfigError on bad answers)."""
     search = feature_search_dirs({}, Path.cwd(), features_dir)
     manifests = available_features(search, platform)
     preset = {"extends": "chrome-parity"}
@@ -150,12 +129,5 @@ def run(args, features_dir: Path, platform: str, choose_profile, config_path: Pa
     if root_ids:
         show_root_explanation(root_ids)
         autoconfig = ask("Apply the autoconfig steps (needs root)? [Y/n]: ").lower() not in ("n", "no")
-    profile = args.profile or choose_profile()
-    text = render_config({m["id"]: m["id"] in selected for m in manifests}, options, profile, autoconfig)
-    if config_path.exists():
-        config_path.replace(config_path.with_name(config_path.name + ".bak"))
-    config_path.parent.mkdir(parents=True, exist_ok=True)
-    config_path.write_text(text, encoding="utf-8")
-    print(f"\nWrote {config_path}")
-    show_extensions()
-    return config_path
+    return {"extends": "chrome-parity", "autoconfig": autoconfig,
+            "features": {m["id"]: m["id"] in selected for m in manifests}, "options": options}

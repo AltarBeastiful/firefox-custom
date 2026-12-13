@@ -2,8 +2,6 @@ import tomllib
 
 from tests.harness import PROFILES_INI, CliTestCase
 
-ENTER = "\n"
-FEATURES, OPTIONS, ROOT, PROFILE = 0, 1, 2, 3
 
 
 class WizardCase(CliTestCase):
@@ -17,16 +15,19 @@ class WizardCase(CliTestCase):
         (self.ff / "profiles.ini").write_text(PROFILES_INI, encoding="utf-8")
         self.cfg_dir = self.sandbox.root / "cfg"
         self.sandbox.env["FIREFOX_CUSTOM_CONFIG_DIR"] = str(self.cfg_dir)
-        self.config_path = self.cfg_dir / "config.toml"
+        self.saved = self.cfg_dir / "profiles"
+        self.config_path = self.saved / "abc.default-release.toml"
 
-    def wizard(self, *answers, extra=()):
-        """Run install with no config; `answers` are the stdin lines, in prompt order."""
+    def wizard(self, *answers, extra=(), profile="", command="install"):
+        """Run the wizard; `answers` are the stdin lines after the profile question, in prompt order."""
+        if not {"--profile", "--all-profiles"} & set(extra):
+            answers = (profile, *answers)
         stdin = "".join(a + "\n" for a in answers)
-        return self.sandbox.run("install", "--firefox-dir", str(self.ff),
+        return self.sandbox.run(command, "--firefox-dir", str(self.ff),
                                 "--install-dir", str(self.sandbox.install_dir), *extra, stdin=stdin)
 
-    def written(self):
-        return tomllib.loads(self.config_path.read_text(encoding="utf-8"))
+    def written(self, folder="abc.default-release"):
+        return tomllib.loads((self.saved / f"{folder}.toml").read_text(encoding="utf-8"))
 
     def cfg_file(self):
         return self.sandbox.install_dir / "defaults" / "pref" / "autoconfig.js"
@@ -39,7 +40,7 @@ class WizardTests(WizardCase):
         self.assert_golden(self.default / "user.js", "chrome-parity.user.js")
         self.assertFalse((self.work / "user.js").exists())
         config = self.written()
-        self.assertEqual("default", config["profile"])
+        self.assertNotIn("profile", config)
         self.assertTrue(config["features"]["context-menus"])
         self.assertFalse(config["features"]["azerty-tab-shortcuts"])
         self.assertEqual("larger", config["options"]["pinned-tab-width"]["width"])
@@ -135,13 +136,14 @@ class WizardTests(WizardCase):
         self.assertFalse(self.cfg_file().exists())
         self.assertTrue((self.default / "user.js").exists())
 
-    def test_profile_list_is_offered_and_a_choice_is_honoured(self):
-        r = self.wizard("", "", "", "3")
+    def test_the_profile_is_asked_first_and_a_choice_is_honoured(self):
+        r = self.wizard("", "", "", profile="3")
         self.assertEqual(0, r.returncode, r.stderr)
-        self.assertIn("Firefox profiles:", r.stdout)
+        self.assertLess(r.stdout.index("Firefox profiles:"), r.stdout.index("Features"))
         self.assertTrue((self.work / "user.js").exists())
         self.assertFalse((self.default / "user.js").exists())
-        self.assertEqual("work", self.written()["profile"])
+        self.assertNotIn("profile", self.written("work.profile"))
+        self.assertFalse(self.config_path.exists())
 
     def test_profile_option_skips_the_profile_question(self):
         r = self.wizard("", "", "", extra=("--profile", str(self.work)))
@@ -149,18 +151,11 @@ class WizardTests(WizardCase):
         self.assertNotIn("Firefox profiles:", r.stdout)
         self.assertTrue((self.work / "user.js").exists())
 
-    def test_config_can_be_written_to_a_chosen_path(self):
-        target = self.sandbox.root / "mine" / "my.toml"
-        r = self.wizard("", "", "", "", extra=("--write-config", str(target)))
-        self.assertEqual(0, r.returncode, r.stderr)
-        self.assertTrue(target.exists())
-        self.assertFalse(self.config_path.exists())
-
     def test_platform_specific_features_are_not_offered_elsewhere(self):
         linux = self.wizard("", "", "", "")
         self.assertIn("gamma22-colors", linux.stdout.split("Toggle")[0])
         self.sandbox.env["FIREFOX_CUSTOM_PLATFORM"] = "windows"
-        windows = self.wizard("", "", "", "", extra=("--no-autoconfig",))
+        windows = self.wizard("", "", "", extra=("--no-autoconfig",), command="configure")
         self.assertNotIn("gamma22-colors", windows.stdout.split("Toggle")[0])
         self.assertNotIn("gamma22-colors", self.written()["features"])
 
@@ -178,7 +173,7 @@ class CheckBeforeAskingTests(WizardCase):
         self.assertNotEqual(0, r.returncode)
         self.assertNotIn("Features", r.stdout)
         self.assertNotIn("Toggle", r.stdout)
-        self.assertFalse(self.config_path.exists())
+        self.assertFalse(self.saved.exists())
         self.assertFalse((self.default / "user.js").exists())
 
     def test_with_firefox_running_the_wizard_stops_before_its_first_question(self):
@@ -205,20 +200,93 @@ class CheckBeforeAskingTests(WizardCase):
         self.assert_stopped_before_asking(r)
         self.assertIn("no profile folders found", r.stderr)
 
-    def test_with_the_default_profile_folder_missing_the_wizard_stops_before_its_first_question(self):
+    def test_choosing_a_profile_whose_folder_is_missing_stops_before_the_feature_questions(self):
         self.default.rmdir()
-        r = self.wizard("", "", "", "")
+        r = self.wizard("", "", "")
         self.assert_stopped_before_asking(r)
         self.assertIn("does not exist", r.stderr)
 
     def test_firefox_started_during_the_questions_still_stops_the_install(self):
-        # The wizard writes its config over the fake process list; a feature with id "firefox"
-        # puts "firefox = true" in it, so Firefox "runs" once the questions are answered.
+        # The fake process list is the profile's config file: the wizard saves it before installing,
+        # and a feature with id "firefox" puts "firefox = true" in it, so Firefox "runs" by then.
+        self.sandbox.processes = self.sandbox.write("cfg/profiles/abc.default-release.toml", "")
         self.sandbox.write("cfg/features/firefox/manifest.toml",
                            'id = "firefox"\ntitle = "T"\ndescription = "D"\ncategory = "tabs"\n'
                            'platforms = ["linux"]\nroot = false\ntested_versions = ["161.0"]\n'
                            'requires = []\nconflicts = []\n')
-        r = self.wizard("firefox", "", "", "", extra=("--write-config", str(self.sandbox.processes)))
+        r = self.wizard("firefox", "", "", extra=("--profile", "default"), command="configure")
         self.assertNotEqual(0, r.returncode)
         self.assertIn("Firefox is running", r.stderr)
         self.assertFalse((self.default / "user.js").exists())
+
+
+class PerProfileConfigTests(WizardCase):
+    def configure_both(self):
+        """The default profile with the preset, the work profile with azerty-tab-shortcuts too."""
+        self.assertEqual(0, self.wizard("", "", "", "").returncode)
+        r = self.wizard("azerty-tab-shortcuts", "", "", profile="3", command="configure")
+        self.assertEqual(0, r.returncode, r.stderr)
+
+    def uninstall_all(self):
+        r = self.sandbox.run("uninstall", "--all-profiles", "--firefox-dir", str(self.ff),
+                             "--install-dir", str(self.sandbox.install_dir))
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertFalse((self.default / "user.js").exists())
+
+    def bare_install(self, *extra):
+        return self.sandbox.run("install", "--firefox-dir", str(self.ff),
+                                "--install-dir", str(self.sandbox.install_dir), *extra)
+
+    def test_configure_asks_the_profile_first(self):
+        self.assertEqual(0, self.wizard("", "", "", "").returncode)
+        r = self.wizard("", "", "", profile="3", command="configure")
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertLess(r.stdout.index("Firefox profiles:"), r.stdout.index("Features"))
+
+    def test_configuring_a_second_profile_leaves_the_first_ones_config_alone(self):
+        self.assertEqual(0, self.wizard("", "", "", "").returncode)
+        first = self.config_path.read_text(encoding="utf-8")
+        r = self.wizard("azerty-tab-shortcuts", "", "", profile="3", command="configure")
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertEqual(first, self.config_path.read_text(encoding="utf-8"))
+        self.assertTrue(self.written("work.profile")["features"]["azerty-tab-shortcuts"])
+        self.assertTrue((self.work / "customKeys.json").exists())
+        self.assertFalse((self.default / "customKeys.json").exists())
+
+    def test_a_second_bare_install_asks_nothing_and_applies_every_configured_profile(self):
+        self.configure_both()
+        self.uninstall_all()
+        r = self.bare_install()
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertNotIn("Firefox profiles:", r.stdout)
+        self.assertNotIn("Toggle", r.stdout)
+        self.assertTrue((self.default / "user.js").exists())
+        self.assertFalse((self.default / "customKeys.json").exists())
+        self.assertTrue((self.work / "customKeys.json").exists())
+
+    def test_profile_limits_a_bare_install_to_that_profile(self):
+        self.configure_both()
+        self.uninstall_all()
+        r = self.bare_install("--profile", "work")
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertTrue((self.work / "customKeys.json").exists())
+        self.assertFalse((self.default / "user.js").exists())
+
+    def test_a_config_for_a_profile_not_in_profiles_ini_is_skipped_with_a_note(self):
+        self.configure_both()
+        self.uninstall_all()
+        self.sandbox.write("cfg/profiles/gone.toml", "[features]\n")
+        r = self.bare_install()
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertIn("skipped", r.stdout)
+        self.assertIn("gone", r.stdout)
+        self.assertTrue((self.work / "customKeys.json").exists())
+
+    def test_configs_that_match_no_profile_stop_a_bare_install_without_the_wizard(self):
+        self.sandbox.write("cfg/profiles/gone.toml", "[features]\n")
+        r = self.bare_install()
+        self.assertNotEqual(0, r.returncode)
+        self.assertIn("no configured profile is in profiles.ini", r.stderr)
+        self.assertNotIn("Toggle", r.stdout)
+        self.assertFalse((self.default / "user.js").exists())
+        self.assertFalse(self.config_path.exists())

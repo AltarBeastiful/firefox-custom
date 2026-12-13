@@ -3,9 +3,11 @@ import argparse
 import json
 import sys
 import tomllib
+from dataclasses import dataclass, field
 from pathlib import Path
 
-from .config import ConfigError, feature_search_dirs, pref_line, resolve_features, resolve_options
+from .config import (ConfigError, config_text, configured_folders, feature_search_dirs, pref_line,
+                     profile_config_path, resolve_features, resolve_options, saved_copy, write_config)
 from .manifest import ManifestError, choice_folder, load_feature, option_value_error, tested_covers
 from . import assets as ff_assets
 from . import record
@@ -32,25 +34,110 @@ def is_customized(profile) -> bool:
     return record.is_customized(profile.path)
 
 
-def pick_profiles(args, configured=None):
-    """Profiles to act on: --all-profiles, --profile, interactive list, config, else default."""
+class UnreadableConfig(ConfigError):
+    pass
+
+
+@dataclass
+class Job:
+    """One profile and the config to apply to it."""
+    profile: ff_profiles.Profile
+    config: dict
+    source: Path            # the config file: relative feature_dirs are taken from its folder
+    header: str | None      # set when the config is saved as the profile's own
+    plan: record.Plan = field(default_factory=record.Plan)
+    loaded: dict = field(default_factory=dict)  # feature id -> manifest, for the enabled features
+    saved_text: str = ""
+
+
+def pick_profiles(args):
+    """Profiles to act on: those named on the command line, else a list on a terminal, else default."""
+    named = given_profiles(args)
+    if named is not None:
+        return named
+    if sys.stdin.isatty():
+        return ff_profiles.choose(firefox_dir(args), is_customized)
+    return ff_profiles.select(firefox_dir(args), "default")
+
+
+def given_profiles(args):
+    """The profiles named on the command line (--all-profiles, --profile, --interactive), else None."""
     ffdir = firefox_dir(args)
     if args.all_profiles:
         return ff_profiles.select_all(ffdir)
     if args.profile:
         return ff_profiles.select(ffdir, args.profile)
-    if args.interactive or (configured is None and sys.stdin.isatty()):
+    if args.interactive:
         return ff_profiles.choose(ffdir, is_customized)
-    return ff_profiles.select(ffdir, configured or "default")
+    return None
 
 
-def check_profiles(args) -> None:
-    """Raise ProfileError now if the wizard could not end on a profile to install to."""
-    ffdir = firefox_dir(args)
-    if args.all_profiles:
-        ff_profiles.select_all(ffdir)
+def read_config(path: Path) -> dict:
+    try:
+        return tomllib.loads(path.read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError) as e:
+        raise UnreadableConfig(f"cannot read config {path}: {e}")
+
+
+def given_config_jobs(args, targets) -> list:
+    """`--config`: that file for the profiles named, else its `profile` key, else the default one."""
+    config = read_config(Path(args.config))
+    named = config.get("profile")
+    if named is not None and not isinstance(named, str):
+        raise ConfigError("'profile' must be a profile name or folder path")
+    if targets is not None:
+        if named is not None:
+            print(f"note: ignored profile = {json.dumps(named)} in {args.config}: "
+                  "the profiles named on the command line are used")
+    elif named is None and sys.stdin.isatty():
+        targets = ff_profiles.choose(firefox_dir(args), is_customized)
     else:
-        ff_profiles.select(ffdir, args.profile or "default")
+        targets = ff_profiles.select(firefox_dir(args), named or "default")
+    source = Path(args.config).resolve()
+    return [Job(t, config, source, f"Copied from {source} by firefox-custom install") for t in targets]
+
+
+def configured_jobs(args, targets) -> list:
+    """Bare `install`: each configured profile with its own config, limited to `targets` if named."""
+    if targets is not None and not args.all_profiles:
+        return [saved_job(t) for t in targets if profile_config_path(t.path.name).is_file()]
+    listed = {p.path.name: p for p in listed_profiles(args)}
+    folders = configured_folders()
+    for folder in folders:
+        if folder not in listed:
+            print(f"note: skipped {profile_config_path(folder)}: no profile folder {folder} in "
+                  f"{firefox_dir(args) / 'profiles.ini'} (pass --profile <its path>)")
+    jobs = [saved_job(listed[f]) for f in folders if f in listed]
+    if folders and not jobs:
+        raise ff_profiles.ProfileError("no configured profile is in profiles.ini; pass --profile, "
+                                       "or run: firefox-custom configure")
+    if jobs and args.all_profiles:
+        for name, profile in listed.items():
+            if name not in folders:
+                print(f"note: profile {profile.name} has no config yet; "
+                      f"run: firefox-custom configure --profile {profile.name}")
+    return jobs
+
+
+def saved_job(profile) -> Job:
+    path = profile_config_path(profile.path.name)
+    config = read_config(path)
+    if "profile" in config:
+        print(f"note: ignored the profile key in {path}: it is the config of profile folder {profile.path.name}")
+    return Job(profile, config, path, None)
+
+
+def wizard_jobs(args, targets) -> list:
+    """Ask for the profile first (unless named), then the wizard's questions."""
+    if targets is None:
+        targets = ff_profiles.choose(firefox_dir(args), is_customized, sys.stdin)
+    config = wizard.run(features_dir(args), system.current_platform())
+    return [Job(t, config, Path.cwd(), "Written by the firefox-custom wizard; change it with: "
+                "firefox-custom configure") for t in targets]
+
+
+def features_dir(args) -> Path:
+    return Path(args.features_dir) if args.features_dir else BUILTIN_FEATURES
 
 
 def add_feature(plan: record.Plan, fid: str, folder: Path, manifest: dict, values: dict) -> None:
@@ -69,97 +156,106 @@ def add_feature(plan: record.Plan, fid: str, folder: Path, manifest: dict, value
         plan.keys.update(json.loads(text))
 
 
-def run_wizard(args) -> Path | None:
-    """Ask the wizard questions and write the config; None if it failed."""
-    def choose_profile() -> str:
-        if args.all_profiles:
-            return "default"
-        return ff_profiles.choose_entry(firefox_dir(args), is_customized, sys.stdin)[0]
-
-    path = Path(args.write_config) if args.write_config else wizard.default_config_path()
-    features_dir = Path(args.features_dir) if args.features_dir else BUILTIN_FEATURES
-    try:
-        return wizard.run(args, features_dir, system.current_platform(), choose_profile, path)
-    except (ConfigError, ManifestError, ff_profiles.ProfileError) as e:
-        fail(e)
-        return None
-
-
 def install(args) -> int:
+    return apply_configs(args, configure=False)
+
+
+def configure(args) -> int:
+    return apply_configs(args, configure=True)
+
+
+def apply_configs(args, configure: bool) -> int:
+    """Find each profile's config (given, saved, or from the wizard), save it, then install it."""
     if system.running_as_root():
         return fail(ROOT_REFUSAL)
     was_running = system.running_firefox()
     if not refuse_if_running(args):
         return 1
-    if not args.config:
-        try:
-            check_profiles(args)
-        except ff_profiles.ProfileError as e:
-            return fail(e)
-        written = run_wizard(args)
-        if written is None:
-            return 1
-        args.config = str(written)
     try:
-        config = tomllib.loads(Path(args.config).read_text(encoding="utf-8"))
-    except (OSError, tomllib.TOMLDecodeError) as e:
-        return fail(f"cannot read config {args.config}: {e}", 2)
-    try:
-        enabled = [fid for fid, on in resolve_features(config).items() if on]
-        option_config = resolve_options(config)
-    except ConfigError as e:
+        targets = given_profiles(args)
+        if args.config:
+            jobs = given_config_jobs(args, targets)
+        elif configure:
+            jobs = wizard_jobs(args, targets)
+        else:
+            jobs = configured_jobs(args, targets) or wizard_jobs(args, targets)
+        build_plans(jobs, features_dir(args))
+    except UnreadableConfig as e:
+        return fail(e, 2)
+    except (ff_profiles.ProfileError, ConfigError, ManifestError, json.JSONDecodeError) as e:
         return fail(e)
-    features_dir = Path(args.features_dir) if args.features_dir else BUILTIN_FEATURES
-    search = feature_search_dirs(config, Path(args.config).resolve(), features_dir)
-    loaded = {}
-    plan = record.Plan()
-    platform = system.current_platform()
+    installs = [record.firefox_install(job.profile.path, install_dir(args)) for job in jobs]
     try:
-        for fid in enabled:
-            folder = next((d / fid for d in search if (d / fid).is_dir()), None)
-            if folder is None:
-                raise ManifestError(f"unknown feature '{fid}' (looked in {', '.join(map(str, search))})")
-            manifest = load_feature(folder).manifest
-            if platform not in manifest["platforms"]:
-                print(f"skipped feature {fid} (not supported on {platform}; "
-                      f"supports {', '.join(manifest['platforms'])})")
-                continue
-            loaded[fid] = manifest
-            if "layout" in manifest:
-                print(f"note: feature {fid} is specific to the {manifest['layout']} keyboard layout")
-            add_feature(plan, fid, folder, manifest, option_values(fid, manifest, option_config.get(fid, {})))
-        check_relations(loaded)
-        prefs = config.get("prefs", {})
-        if prefs:
-            plan.pref_lines.append("// personal prefs")
-            plan.pref_lines += [pref_line(k, v) for k, v in prefs.items()]
-    except (ManifestError, ConfigError, json.JSONDecodeError) as e:
-        return fail(e)
-    if plan.css:
-        plan.pref_lines.append(STYLESHEETS_PREF)
-    if not was_running and not refuse_if_running(args):  # Firefox may have started meanwhile
-        return 1
-    try:
-        targets = pick_profiles(args, config.get("profile"))
-    except ff_profiles.ProfileError as e:
-        return fail(e)
-    installs = [record.firefox_install(t.path, install_dir(args)) for t in targets]
-    try:
-        check_records(args, targets, installs)
+        check_records(args, [job.profile for job in jobs], installs)
     except record.RecordError as e:
         return fail(e)
-    warn_versions(loaded, installs, args.firefox_version)
-    autoconfig = config.get("autoconfig", True) and not args.no_autoconfig
+    try:
+        for job in jobs:
+            if job.header:
+                path = profile_config_path(job.profile.path.name)
+                write_config(path, job.saved_text)
+                print(f"Wrote {path}")
+    except OSError as e:
+        return fail(f"cannot save the config: {e}")
+    if not args.config and any(job.header for job in jobs):
+        wizard.show_extensions()
+    if not was_running and not refuse_if_running(args):  # Firefox may have started meanwhile
+        return 1
+    warn_versions(jobs, installs, args.firefox_version)
     failed = None
-    for target, firefox in zip(targets, installs):
-        ff_profiles.report_profile(target, len(targets))
+    for job, firefox in zip(jobs, installs):
+        ff_profiles.report_profile(job.profile, len(jobs))
+        autoconfig = job.config.get("autoconfig", True) and not args.no_autoconfig
         try:
-            record.apply(target.path, plan, firefox, autoconfig, others=other_profiles(args, target))
+            record.apply(job.profile.path, job.plan, firefox, autoconfig,
+                         others=other_profiles(args, job.profile))
         except system.PrivilegedCommandError as e:
             failed = e
             print(f"error: {e}\nthe profile part is installed, but the scripts did not reach "
                   f"mozilla.cfg; run install again to finish", file=sys.stderr)
     return 1 if failed else 0
+
+
+def build_plans(jobs: list, core: Path) -> None:
+    """Check each config and turn it into what is written (once per distinct config)."""
+    built = {}
+    for job in jobs:
+        if id(job.config) not in built:
+            plan, loaded = build_plan(job.config, job.source, core)
+            text = config_text(saved_copy(job.config, job.source), job.header) if job.header else ""
+            built[id(job.config)] = plan, loaded, text
+        job.plan, job.loaded, job.saved_text = built[id(job.config)]
+
+
+def build_plan(config: dict, source: Path, core: Path):
+    """The plan of a config, and the manifests of the features it enables on this platform."""
+    enabled = [fid for fid, on in resolve_features(config).items() if on]
+    option_config = resolve_options(config)
+    search = feature_search_dirs(config, source, core)
+    loaded = {}
+    plan = record.Plan()
+    platform = system.current_platform()
+    for fid in enabled:
+        folder = next((d / fid for d in search if (d / fid).is_dir()), None)
+        if folder is None:
+            raise ManifestError(f"unknown feature '{fid}' (looked in {', '.join(map(str, search))})")
+        manifest = load_feature(folder).manifest
+        if platform not in manifest["platforms"]:
+            print(f"skipped feature {fid} (not supported on {platform}; "
+                  f"supports {', '.join(manifest['platforms'])})")
+            continue
+        loaded[fid] = manifest
+        if "layout" in manifest:
+            print(f"note: feature {fid} is specific to the {manifest['layout']} keyboard layout")
+        add_feature(plan, fid, folder, manifest, option_values(fid, manifest, option_config.get(fid, {})))
+    check_relations(loaded)
+    prefs = config.get("prefs", {})
+    if prefs:
+        plan.pref_lines.append("// personal prefs")
+        plan.pref_lines += [pref_line(k, v) for k, v in prefs.items()]
+    if plan.css:
+        plan.pref_lines.append(STYLESHEETS_PREF)
+    return plan, loaded
 
 
 def install_dir(args) -> Path | None:
@@ -174,15 +270,19 @@ def check_records(args, targets, installs) -> None:
     record.check_old_installs(listed + [t.path for t in targets], installs)
 
 
-def warn_versions(loaded: dict, installs: list, given: str | None) -> None:
-    """Warn about features not tested on the Firefox version(s) the profiles use."""
-    versions = [given] if given else list(dict.fromkeys(i.version() if i else None for i in installs))
-    for version in versions:
-        if loaded and not version:
+def warn_versions(jobs: list, installs: list, given: str | None) -> None:
+    """Warn, once each, about features not tested on the Firefox version their profile uses."""
+    said = set()
+    for job, firefox in zip(jobs, installs):
+        version = given or (firefox.version() if firefox else None)
+        if job.loaded and not version and None not in said:
+            said.add(None)
             print("note: could not determine the Firefox version; tested versions not checked "
                   "(pass --firefox-version)")
-        for fid, manifest in loaded.items():
-            warn_version(fid, manifest["tested_versions"], version)
+        for fid, manifest in job.loaded.items():
+            if (fid, version) not in said:
+                said.add((fid, version))
+                warn_version(fid, manifest["tested_versions"], version)
 
 
 def option_values(fid: str, manifest: dict, given: dict) -> dict:
@@ -383,18 +483,28 @@ def add_profile_options(p) -> None:
     p.add_argument("--firefox-dir", help="Firefox config folder holding profiles.ini (default: per platform)")
 
 
-def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(prog="firefox_custom")
-    sub = parser.add_subparsers(dest="command", required=True)
-    p = sub.add_parser("install", help="apply a TOML config to a profile")
-    p.add_argument("--config", help="TOML config (default: run the interactive wizard)")
-    p.add_argument("--write-config", help="where the wizard writes its config (default: user config dir)")
-    add_profile_options(p)
+def add_install_options(p) -> None:
     p.add_argument("--allow-running", action="store_true", help="only warn while Firefox runs")
     p.add_argument("--no-autoconfig", action="store_true", help="profile layer only (no root needed)")
     p.add_argument("--firefox-version", help="Firefox version (default: read from the install directory)")
     p.add_argument("--features-dir", help="feature folders (default: shipped features)")
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(prog="firefox_custom")
+    sub = parser.add_subparsers(dest="command", required=True)
+    p = sub.add_parser("install", help="apply each configured profile's config (the wizard if none yet)")
+    p.add_argument("--config", help="TOML config to apply to the profiles and save as theirs")
+    add_profile_options(p)
+    add_install_options(p)
     p.set_defaults(func=install)
+    p = sub.add_parser("configure", help="change a profile's config with the wizard, then install it")
+    p.add_argument("--profile", help="'default', a profile name, or a profile folder path "
+                   "(default: choose from a list)")
+    p.add_argument("--install-dir", help="Firefox install directory (autoconfig layer)")
+    p.add_argument("--firefox-dir", help="Firefox config folder holding profiles.ini (default: per platform)")
+    add_install_options(p)
+    p.set_defaults(func=configure, config=None, all_profiles=False, interactive=False)
     p = sub.add_parser("docs", help="write the feature catalogue (Markdown) from manifests")
     p.add_argument("--features-dir", help="feature folders (default: shipped features)")
     p.add_argument("--output", help="output folder (default: docs/features)")

@@ -33,15 +33,29 @@ then run `firefox-custom install`. Without either, Python 3.11+ is enough: downl
 the [latest release](https://github.com/AltarBeastiful/firefox-custom/releases/latest)
 and run `python3 -m firefox_custom install` from the unpacked folder.
 
-Close Firefox first. The wizard lets you pick features, options (such as pinned tab
-width) and the profile, then writes your choices to a config file.
+Close Firefox first. The wizard asks for the profile, then lets you pick features and
+options (such as pinned tab width), and saves your choices as that profile's config.
 
 ## Usage
 
-Re-run a saved config, or start from the Chrome-parity preset and change a few things:
+```sh
+firefox-custom install                # apply every configured profile's config, asking nothing
+firefox-custom install --profile work # only that profile (the wizard if it has no config yet)
+firefox-custom configure              # change a profile's choices with the wizard, then install
+firefox-custom status                 # what is installed in the profile
+firefox-custom uninstall              # removes everything and restores your files
+```
+
+Each profile has its own config, `profiles/<profile folder>.toml` in your config folder
+(`~/.config/firefox-custom` on Linux, `~/Library/Application Support/firefox-custom` on
+macOS, `%APPDATA%\firefox-custom` on Windows). A bare `install` applies them all, for
+instance after an upgrade; edit one by hand, then run `install`. A config whose profile
+folder is not in `profiles.ini` is skipped (pass `--profile <its path>`).
+
+You can also write a config yourself, starting from the Chrome-parity preset:
 
 ```toml
-# config.toml
+# my.toml
 extends = "chrome-parity"
 
 [features]
@@ -52,10 +66,13 @@ width = "larger"        # default | large | larger (Chrome-like)
 ```
 
 ```sh
-firefox-custom install --config config.toml
-firefox-custom status                 # what is installed in the profile
-firefox-custom uninstall              # removes everything and restores your files
+firefox-custom install --config my.toml --all-profiles
 ```
+
+`--config` applies the file to the profiles named by `--profile` or `--all-profiles` (else to
+the one its `profile = "..."` key names, else the one you choose from a list, or the
+default one when not run from a terminal) and saves a copy as each one's
+config, with relative `feature_dirs` made absolute.
 
 Useful flags: `--profile <name|path>`, `--all-profiles`, `--no-autoconfig`.
 Re-running the same config changes nothing, and no profile is ever created.
