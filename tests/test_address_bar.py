@@ -1,10 +1,12 @@
 import shutil
 import subprocess
+import tomllib
 
-from tests.harness import CliTestCase
+from tests.harness import ROOT, CliTestCase
 
 # The values of the chrome-parity preset, for configs that do not extend it.
-LEARNED = {"threshold": 2, "min_chars": 3, "min_visits": 10, "min_days": 3, "prefix_picks": 3, "ratio": 2}
+LEARNED = tomllib.loads((ROOT / "firefox_custom" / "presets" / "chrome-parity.toml")
+                        .read_text(encoding="utf-8"))["options"]["learned-top-result"]
 
 
 def learned_options(**changed) -> str:

@@ -113,7 +113,8 @@ def option_value_error(opt: dict, value):
     ok = isinstance(value, OPTION_TYPES[kind]) and not isinstance(value, bool)
     # nan compares false with everything and the bounds are finite, so this refuses inf and nan too
     if kind == "number" and not (ok and opt["min"] <= value <= opt["max"]):
-        return f"must be a number from {opt['min']} to {opt['max']}, not {value!r}"
+        shown = str(value).lower() if isinstance(value, bool) else repr(value)
+        return f"must be a number from {opt['min']} to {opt['max']}, not {shown}"
     if not ok:
         return f"must be a {kind}"
     if kind == "enum" and value not in opt["choices"]:

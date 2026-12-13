@@ -118,7 +118,7 @@ A preset in `firefox_custom/presets/` lists features and option values under `[f
 `[options.<id>]`; configs pick one with `extends = "name"`. To add a feature to
 the Chrome-parity set, add `my-feature = true` to `firefox_custom/presets/chrome-parity.toml`,
 with a value for each of its options under `[options.my-feature]`. A feature is on by default
-exactly when the preset lists it.
+exactly when the preset turns it on.
 
 ## Documenting
 

@@ -132,6 +132,12 @@ class SubstitutionTests(OptionCase):
             self.assertIn(f"option 'px': must be a number from 1 to 20, not {px}", result.stderr)
             self.assertEqual("", self.css())
 
+    def test_a_boolean_is_not_a_number_and_is_shown_as_written(self):
+        self.feature(self.OPTS, self.CSS)
+        result = self.run_sub('px = true\ncolor = "red"\n')
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("option 'px': must be a number from 1 to 20, not true", result.stderr)
+
     def test_wrong_type_fails_clearly(self):
         self.feature(self.OPTS, self.CSS)
         result = self.run_sub('px = "wide"\ncolor = "red"\n')
@@ -140,7 +146,7 @@ class SubstitutionTests(OptionCase):
         self.assertIn("number", result.stderr)
 
 
-class DeclarationTests(SubstitutionTests.__base__):
+class DeclarationTests(OptionCase):
     def rejected(self, option, expected):
         self.sandbox.write("feats/sub/manifest.toml", MANIFEST.format(id="sub", options="[options.o]\n" + option))
         result = self.install('[features]\nsub = true\n', features_dir=True)
