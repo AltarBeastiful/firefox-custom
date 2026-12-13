@@ -4,6 +4,6 @@ description = "Enables web apps (taskbar tabs): sites can be opened in their own
 category = "startup"
 platforms = ["linux", "windows", "macos"]
 root = false
-tested_versions = ["161.0"]
+tested_versions = ["161-162"]
 requires = []
 conflicts = []

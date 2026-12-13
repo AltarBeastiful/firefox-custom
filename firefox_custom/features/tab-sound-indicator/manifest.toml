@@ -4,6 +4,6 @@ description = "A small non-clickable sound icon on tabs playing audio, replacing
 category = "tabs"
 platforms = ["linux", "windows", "macos"]
 root = false
-tested_versions = ["161.0"]
+tested_versions = ["161-162"]
 requires = []
 conflicts = []

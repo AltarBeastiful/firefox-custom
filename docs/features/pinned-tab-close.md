@@ -9,4 +9,4 @@ Closing a pinned tab with the keyboard needs a second Ctrl+W within two seconds,
 - Platforms: Linux, macOS, Windows
 - Root: yes. Needs the root layer (autoconfig, installed with elevated rights).
 - Enabled by default: yes
-- Tested Firefox versions: 161.0
+- Tested Firefox versions: 161-162

@@ -4,6 +4,6 @@ description = "No play-circle icon on tabs whose autoplay media was blocked, as 
 category = "tabs"
 platforms = ["linux", "windows", "macos"]
 root = false
-tested_versions = ["161.0"]
+tested_versions = ["161-162"]
 requires = []
 conflicts = []

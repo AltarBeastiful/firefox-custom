@@ -4,6 +4,6 @@ description = "Closing a pinned tab with the keyboard needs a second Ctrl+W with
 category = "tabs"
 platforms = ["linux", "windows", "macos"]
 root = true
-tested_versions = ["161.0"]
+tested_versions = ["161-162"]
 requires = []
 conflicts = []

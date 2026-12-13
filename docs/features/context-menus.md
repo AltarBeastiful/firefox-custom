@@ -9,7 +9,7 @@ Chrome-style page, link and selected-text context menus (ordering, sizes, shortc
 - Platforms: Linux, macOS, Windows
 - Root: yes. Needs the root layer (autoconfig, installed with elevated rights).
 - Enabled by default: yes
-- Tested Firefox versions: 161.0
+- Tested Firefox versions: 161-162
 
 ## Screenshots
 

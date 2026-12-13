@@ -9,7 +9,7 @@ While typing, the address bar shows the favicon of the site being autocompleted 
 - Platforms: Linux, macOS, Windows
 - Root: yes. Needs the root layer (autoconfig, installed with elevated rights).
 - Enabled by default: yes
-- Tested Firefox versions: 161.0
+- Tested Firefox versions: 161-162
 
 ## Screenshots
 

@@ -9,7 +9,7 @@ Thin vertical separators on the toolbar, before the profile button and after the
 - Platforms: Linux, macOS, Windows
 - Root: no. Works from the profile alone, no root needed.
 - Enabled by default: yes
-- Tested Firefox versions: 161.0
+- Tested Firefox versions: 161-162
 
 ## Screenshots
 

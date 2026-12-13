@@ -9,7 +9,7 @@ The selected suggestion in the address bar dropdown is a soft grey pill with a t
 - Platforms: Linux, macOS, Windows
 - Root: no. Works from the profile alone, no root needed.
 - Enabled by default: yes
-- Tested Firefox versions: 161.0
+- Tested Firefox versions: 161-162
 
 ## Screenshots
 

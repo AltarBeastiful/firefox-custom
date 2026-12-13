@@ -9,7 +9,7 @@ No play-circle icon on tabs whose autoplay media was blocked, as in Chrome; real
 - Platforms: Linux, macOS, Windows
 - Root: no. Works from the profile alone, no root needed.
 - Enabled by default: yes
-- Tested Firefox versions: 161.0
+- Tested Firefox versions: 161-162
 
 ## Screenshots
 

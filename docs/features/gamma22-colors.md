@@ -9,4 +9,4 @@ Lighter, Chrome-like dark shades: Firefox uses a gamma 2.2 color profile generat
 - Platforms: Linux
 - Root: no. Works from the profile alone, no root needed.
 - Enabled by default: yes
-- Tested Firefox versions: 161.0
+- Tested Firefox versions: 161-162

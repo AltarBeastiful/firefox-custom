@@ -4,6 +4,6 @@ description = "The selected suggestion in the address bar dropdown is a soft gre
 category = "address bar"
 platforms = ["linux", "windows", "macos"]
 root = false
-tested_versions = ["161.0"]
+tested_versions = ["161-162"]
 requires = []
 conflicts = []

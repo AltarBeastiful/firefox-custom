@@ -4,6 +4,6 @@ description = "Chrome-style page, link and selected-text context menus (ordering
 category = "menus"
 platforms = ["linux", "windows", "macos"]
 root = true
-tested_versions = ["161.0"]
+tested_versions = ["161-162"]
 requires = []
 conflicts = []

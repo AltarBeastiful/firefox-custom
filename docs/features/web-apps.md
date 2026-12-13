@@ -9,4 +9,4 @@ Enables web apps (taskbar tabs): sites can be opened in their own app-like windo
 - Platforms: Linux, macOS, Windows
 - Root: no. Works from the profile alone, no root needed.
 - Enabled by default: yes
-- Tested Firefox versions: 161.0
+- Tested Firefox versions: 161-162

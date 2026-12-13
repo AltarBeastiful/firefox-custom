@@ -88,6 +88,10 @@ python3 -m unittest                   # tests drive the CLI against a sandbox pr
 python3 -m firefox_custom docs        # regenerate the feature catalogue
 ```
 
+On Linux, `tests/test_smoke.py` also runs every shipped script in a headless copy of the local
+Firefox (`/usr/lib/firefox`, `/opt/firefox`..., or `FIREFOX_INSTALL_DIR`); it is skipped without one.
+A snap or flatpak Firefox cannot be copied and does not count.
+
 Every push to `main` that passes the tests publishes a GitHub release
 (`.github/workflows/release.yml`). PyPI uploads are started by hand.
 

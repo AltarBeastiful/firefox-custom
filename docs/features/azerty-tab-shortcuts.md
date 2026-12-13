@@ -9,5 +9,5 @@ Ctrl+1 to Ctrl+9 switch tabs without Shift on an AZERTY keyboard, as Chrome does
 - Platforms: Linux, macOS, Windows
 - Root: no. Works from the profile alone, no root needed.
 - Enabled by default: no
-- Tested Firefox versions: 161.0
+- Tested Firefox versions: 161-162
 - Keyboard layout: azerty

@@ -52,7 +52,7 @@ class ContextMenuTests(CliTestCase):
         result = self.sandbox.run(
             "install", "--config", str(cfg), "--profile", str(self.sandbox.profile),
             "--install-dir", str(self.sandbox.install_dir), "--firefox-version", "99.0")
-        self.assertIn("feature context-menus was tested on Firefox 161.0", result.stderr)
+        self.assertIn("feature context-menus was tested on Firefox 161-162", result.stderr)
 
     def test_generated_autoconfig_passes_node_syntax_check(self):
         node = shutil.which("node")

@@ -9,7 +9,7 @@ The address bar, bookmarks and history show the last favicon a page set, as in C
 - Platforms: Linux, macOS, Windows
 - Root: yes. Needs the root layer (autoconfig, installed with elevated rights).
 - Enabled by default: yes
-- Tested Firefox versions: 161.0
+- Tested Firefox versions: 161-162
 
 ## Screenshots
 
