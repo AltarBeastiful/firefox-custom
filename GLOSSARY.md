@@ -30,5 +30,9 @@ _Avoid_: installation
 What was installed into one profile and how to undo it.
 _Avoid_: state, journal
 
+**Feature switch**:
+The pref in a profile's `user.js` (`firefox-custom.<feature>.enabled`) that lets a root feature's script run in that profile.
+_Avoid_: gate, flag
+
 **Shared files**:
-Files that several profiles depend on at once, such as the root features' scripts and the generated color profile.
+Files several profiles depend on at once: `mozilla.cfg` and its loader (per Firefox install, across all OS users) and the generated color profile (per OS user).
