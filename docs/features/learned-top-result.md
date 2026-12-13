@@ -22,8 +22,6 @@ As in Chrome, the address bar completes what you mean: a page whose title or sit
 
 ## Screenshots
 
-Screenshots are optional for this feature (it has no stylesheet).
-
 | Chrome | Firefox default | Firefox customized |
 | --- | --- | --- |
 | ![Chrome](../screenshots/learned-top-result/chrome.png) | ![Firefox default](../screenshots/learned-top-result/firefox-default.png) | ![Firefox customized](../screenshots/learned-top-result/firefox-customized.png) |

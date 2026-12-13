@@ -18,8 +18,9 @@ firefox_custom/features/my-feature/
   options/<option>/<choice>/<same files>   optional: per-choice payloads of an enum option
 ```
 
-A feature with a `chrome.css` is "visual": its catalogue page requires a Chrome /
-Firefox default / Firefox customized screenshot trio. Pref-only features may skip them.
+A feature with a `chrome.css` is "visual" and should get a Chrome / Firefox default /
+Firefox customized screenshot trio; nothing checks it. Its catalogue page shows the shots that
+exist, and no Screenshots section until one does.
 
 ## manifest.toml
 

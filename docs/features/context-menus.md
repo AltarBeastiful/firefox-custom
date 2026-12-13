@@ -13,8 +13,6 @@ Chrome-style page, link and selected-text context menus (ordering, sizes, shortc
 
 ## Screenshots
 
-A Chrome, Firefox default and Firefox customized trio is required for visual features.
-
 | Chrome | Firefox default | Firefox customized |
 | --- | --- | --- |
 | ![Chrome](../screenshots/context-menus/chrome.png) | ![Firefox default](../screenshots/context-menus/firefox-default.png) | ![Firefox customized](../screenshots/context-menus/firefox-customized.png) |

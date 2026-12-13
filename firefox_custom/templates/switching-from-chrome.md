@@ -2,12 +2,10 @@
 
 This guide is for people leaving Chrome. It covers where your shortcuts, data and
 settings went, and which extensions replace the ones you used. Install the
-customizations with `python3 -m firefox_custom install` to make Firefox look and
-behave closer to Chrome; see the [feature catalogue](features/index.md) for what each
-feature changes.
-
-Visual feature pages carry a Chrome / Firefox default / Firefox customized screenshot
-trio. The slots are placeholders for now and are filled in a later pass.
+customizations with `uvx firefox-custom install` to make Firefox look and behave
+closer to Chrome (other ways to install are in the
+[README](../README.md#install)); see the [feature catalogue](features/index.md) for what
+each feature changes, with screenshots where we have them.
 
 ## Shortcuts that open a different page
 

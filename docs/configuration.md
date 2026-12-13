@@ -138,12 +138,14 @@ also brings warnings about features not tested on it; the install goes ahead.
 | Firefox                                      | Profile features | Root features |
 |----------------------------------------------|------------------|---------------|
 | deb (`/usr/lib/firefox`, `firefox-esr`)      | yes              | yes           |
-| rpm (`/usr/lib64/firefox`)                   | yes              | yes           |
 | tarball (`/opt/firefox`, or `--install-dir`) | yes              | yes           |
+| rpm (`/usr/lib64/firefox`)                   | yes              | untested      |
 | snap                                         | yes              | no            |
 | flatpak                                      | yes              | no            |
-| macOS (`/Applications/Firefox.app`)          | yes              | yes           |
-| Windows (`Program Files\Mozilla Firefox`)    | yes              | yes           |
+| macOS (`/Applications/Firefox.app`)          | untested         | untested      |
+| Windows (`Program Files\Mozilla Firefox`)    | untested         | untested      |
+
+"Untested" means firefox-custom installs the features there, but nobody has tried them yet.
 
 Snap and flatpak Firefox cannot load a `mozilla.cfg`: root features are skipped there, with a
 message. On Ubuntu, the `firefox` deb package installs the snap. The Firefox install used is

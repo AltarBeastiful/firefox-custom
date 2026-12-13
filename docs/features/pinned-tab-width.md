@@ -17,8 +17,6 @@ Narrower pinned tabs with a centred icon, and tabs that can shrink like Chrome's
 
 ## Screenshots
 
-A Chrome, Firefox default and Firefox customized trio is required for visual features.
-
 | Chrome | Firefox default | Firefox customized |
 | --- | --- | --- |
 | ![Chrome](../screenshots/pinned-tab-width/chrome.png) | ![Firefox default](../screenshots/pinned-tab-width/firefox-default.png) | ![Firefox customized](../screenshots/pinned-tab-width/firefox-customized.png) |

@@ -13,8 +13,6 @@ The address bar, bookmarks and history show the last favicon a page set, as in C
 
 ## Screenshots
 
-Screenshots are optional for this feature (it has no stylesheet).
-
 | Chrome | Firefox default | Firefox customized |
 | --- | --- | --- |
 | ![Chrome](../screenshots/latest-favicon/chrome.png) | ![Firefox default](../screenshots/latest-favicon/firefox-default.png) | ![Firefox customized](../screenshots/latest-favicon/firefox-customized.png) |

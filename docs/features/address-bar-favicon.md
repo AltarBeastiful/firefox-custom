@@ -13,8 +13,6 @@ While typing, the address bar shows the favicon of the site being autocompleted 
 
 ## Screenshots
 
-A Chrome, Firefox default and Firefox customized trio is required for visual features.
-
 | Chrome | Firefox default | Firefox customized |
 | --- | --- | --- |
 | ![Chrome](../screenshots/address-bar-favicon/chrome.png) | ![Firefox default](../screenshots/address-bar-favicon/firefox-default.png) | ![Firefox customized](../screenshots/address-bar-favicon/firefox-customized.png) |

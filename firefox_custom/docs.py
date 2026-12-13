@@ -10,11 +10,6 @@ PLATFORM_NAMES = {"linux": "Linux", "windows": "Windows", "macos": "macOS"}
 SHOTS = (("chrome", "Chrome"), ("firefox-default", "Firefox default"), ("firefox-customized", "Firefox customized"))
 
 
-def is_visual(folder: Path) -> bool:
-    """A feature is visual when it ships a chrome.css, directly or in an option choice."""
-    return (folder / "chrome.css").exists() or any((folder / "options").glob("*/*/chrome.css"))
-
-
 def platforms_text(manifest: dict) -> str:
     return ", ".join(PLATFORM_NAMES[p] for p in sorted(manifest["platforms"]))
 
@@ -37,15 +32,18 @@ def option_lines(options: dict) -> list:
 SHOTS_DIR = Path(__file__).resolve().parent.parent / "docs" / "screenshots"
 
 
+def has_shot(feature_id: str, key: str) -> bool:
+    return (SHOTS_DIR / feature_id / f"{key}.png").exists()
+
+
 def shot_cell(feature_id: str, key: str, label: str) -> str:
-    if (SHOTS_DIR / feature_id / f"{key}.png").exists():
+    if has_shot(feature_id, key):
         return f"![{label}](../screenshots/{feature_id}/{key}.png)"
-    return f"`screenshots/{feature_id}/{key}.png` (placeholder)"
+    return "not yet"
 
 
 def page(feature, enabled_by_default: bool) -> str:
     m = feature.manifest
-    visual = is_visual(feature.folder)
     root = "Needs the root layer (autoconfig, installed with elevated rights)." if m["root"] \
         else "Works from the profile alone, no root needed."
     lines = [MARKER, "", f"# {m['title']}", "", m["description"], "",
@@ -64,11 +62,9 @@ def page(feature, enabled_by_default: bool) -> str:
     lines.append("")
     if m.get("options"):
         lines += option_lines(m["options"])
-    have = any((SHOTS_DIR / m["id"] / f"{key}.png").exists() for key, _ in SHOTS)
-    if visual or have:
+    # No Screenshots section until a shot exists; a missing one in a partial trio reads "not yet".
+    if any(has_shot(m["id"], key) for key, _ in SHOTS):
         lines += ["## Screenshots", "",
-                  "A Chrome, Firefox default and Firefox customized trio is required for visual features."
-                  if visual else "Screenshots are optional for this feature (it has no stylesheet).", "",
                   "| " + " | ".join(label for _, label in SHOTS) + " |",
                   "| " + " | ".join("---" for _ in SHOTS) + " |",
                   "| " + " | ".join(shot_cell(m['id'], key, label) for key, label in SHOTS) + " |", ""]

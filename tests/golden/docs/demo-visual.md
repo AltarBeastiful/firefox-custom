@@ -16,11 +16,3 @@ A visual demo.
 
 - `width` (one of `default`, `large`): How wide.
 - `size` (number from 1 to 9; advanced): How big.
-
-## Screenshots
-
-A Chrome, Firefox default and Firefox customized trio is required for visual features.
-
-| Chrome | Firefox default | Firefox customized |
-| --- | --- | --- |
-| `screenshots/demo-visual/chrome.png` (placeholder) | `screenshots/demo-visual/firefox-default.png` (placeholder) | `screenshots/demo-visual/firefox-customized.png` (placeholder) |
