@@ -320,5 +320,136 @@ class FailedSudoTests(RecordCase):
             self.apply(self.scripted)
 
 
+class CheckTests(RecordCase):
+    """check: the record compared with the files on disk."""
+    SCRIPTS = {"a": "// a\n"}
+
+    def install(self, **kw):
+        plan = self.plan(a={}, p={})
+        plan.scripts = list(self.SCRIPTS.items())
+        plan.css = ["#p {}"]
+        return self.apply(plan, **kw)
+
+    def check(self, firefox="default", scripts=None):
+        firefox = self.firefox() if firefox == "default" else firefox
+        return record.check(self.profile, firefox, self.SCRIPTS if scripts is None else scripts)
+
+    def test_a_healthy_install_has_no_problem_and_its_root_features_run(self):
+        self.install()
+        found = self.check()
+        self.assertEqual([], found.problems)
+        self.assertEqual(["a"], found.running)
+
+    def assert_one_problem(self, found, *words):
+        self.assertEqual(1, len(found.problems), found.problems)
+        for word in words:
+            self.assertIn(word, found.problems[0].what)
+        self.assertIn("firefox-custom install", found.problems[0].fix)
+
+    def test_a_missing_mozilla_cfg_stops_the_root_features(self):
+        self.install()
+        self.firefox().cfg.unlink()   # a Firefox update removes it
+        found = self.check()
+        self.assert_one_problem(found, "mozilla.cfg", "missing")
+        self.assertEqual([], found.running)
+
+    def test_a_missing_loader_stops_the_root_features(self):
+        self.install()
+        self.firefox().loader.unlink()
+        found = self.check()
+        self.assert_one_problem(found, "autoconfig.js", "missing")
+        self.assertEqual([], found.running)
+
+    def test_scripts_that_did_not_reach_mozilla_cfg_are_reported(self):
+        if os.geteuid() == 0:
+            self.skipTest("running as root")
+        self.install_dir.chmod(0o555)   # the sudo step fails
+        self.addCleanup(self.install_dir.chmod, 0o755)
+        with mock.patch("sys.stdout"), self.assertRaises(system.PrivilegedCommandError):
+            self.install()
+        found = self.check()
+        self.assert_one_problem(found, "did not reach", "mozilla.cfg")
+        self.assertEqual([], found.running)
+
+    def test_without_autoconfig_root_features_do_not_run_and_that_is_no_problem(self):
+        self.install(autoconfig=False)
+        found = self.check()
+        self.assertEqual([], found.problems)
+        self.assertEqual([], found.running)
+        self.assertEqual(["a"], found.switched_off)
+
+    def test_on_snap_firefox_root_features_do_not_run(self):
+        snap = self.firefox(Path("/snap/firefox/1234/usr/lib/firefox"))
+        self.install(firefox=snap)
+        found = record.check(self.profile, snap, self.SCRIPTS)
+        self.assertEqual([], found.running)
+        self.assertEqual(1, len(found.problems))
+        self.assertIn("snap", found.problems[0].what)
+
+    def test_a_mozilla_cfg_that_is_not_ours_is_reported(self):
+        self.install()
+        self.firefox().cfg.write_text("// someone else's\n", encoding="utf-8")
+        found = self.check()
+        self.assertEqual([], found.running)
+        self.assertEqual(1, len(found.problems))
+        self.assertIn("not written by firefox-custom", found.problems[0].what)
+
+    def test_a_script_from_another_version_is_reported_and_still_runs(self):
+        self.install()
+        found = self.check(scripts={"a": "// a, as this version has it\n"})
+        self.assert_one_problem(found, "a", "differs from this version")
+        self.assertEqual(["a"], found.running)
+
+    def test_a_script_missing_from_mozilla_cfg_is_reported(self):
+        self.install()
+        self.firefox().cfg.write_text(system.render_cfg([]), encoding="utf-8")
+        found = self.check()
+        self.assert_one_problem(found, "a", "not in")
+        self.assertEqual([], found.running)
+
+    def edit(self, name, old, new):
+        path = self.profile / name
+        path.write_text(path.read_text(encoding="utf-8").replace(old, new), encoding="utf-8")
+
+    def test_a_managed_block_removed_by_hand_is_reported(self):
+        self.install()
+        (self.profile / "user.js").write_text('user_pref("mine", 1);\n', encoding="utf-8")
+        found = self.check()
+        self.assert_one_problem(found, "user.js", "removed")
+        self.assertEqual([], found.running)   # its feature switches went with it
+
+    def test_a_managed_block_edited_by_hand_is_reported(self):
+        self.install()
+        self.edit("chrome/userChrome.css", "#p {}", "#p { color: red; }")
+        self.assert_one_problem(self.check(), "userChrome.css", "edited")
+
+    def test_lines_added_outside_the_managed_block_are_no_problem(self):
+        self.install()
+        with (self.profile / "user.js").open("a", encoding="utf-8") as f:
+            f.write('user_pref("mine", 1);\n')
+        self.assertEqual([], self.check().problems)
+
+    def test_a_missing_mozilla_cfg_is_reported_even_with_the_switches_removed_by_hand(self):
+        self.install()
+        (self.profile / "user.js").unlink()
+        self.firefox().cfg.unlink()
+        whats = " ".join(p.what for p in self.check().problems)
+        self.assertIn("user.js was removed", whats)
+        self.assertIn("mozilla.cfg is missing", whats)
+
+    def test_a_block_a_failed_install_could_not_write_is_not_reported_as_edited(self):
+        self.install()
+        css = self.profile / "chrome" / "userChrome.css"
+        css.unlink()
+        css.mkdir()   # userChrome.css cannot be written
+        plan = self.plan(a={}, p={})
+        plan.pref_lines.append('user_pref("new", 1);')
+        plan.css = ["#p {}"]
+        with self.assertRaises(OSError):
+            self.apply(plan)
+        css.rmdir()
+        self.assertEqual([], [p for p in self.check().problems if "edited" in p.what])
+
+
 if __name__ == "__main__":
     unittest.main()

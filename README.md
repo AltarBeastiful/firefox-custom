@@ -42,7 +42,7 @@ options (such as pinned tab width), and saves your choices as that profile's con
 firefox-custom install                # apply every configured profile's config, asking nothing
 firefox-custom install --profile work # only that profile (the wizard if it has no config yet)
 firefox-custom configure              # change a profile's choices with the wizard, then install
-firefox-custom status                 # what is installed in the profile
+firefox-custom status                 # what is installed, and what is missing or out of date
 firefox-custom uninstall              # removes everything and restores your files
 ```
 
@@ -76,6 +76,12 @@ config, with relative `feature_dirs` made absolute.
 
 Useful flags: `--profile <name|path>`, `--all-profiles`, `--no-autoconfig`.
 Re-running the same config changes nothing, and no profile is ever created.
+
+**Something does not work?** Run `firefox-custom status` first. It compares what was
+installed with the files on disk: a `mozilla.cfg` removed by a Firefox update, scripts
+that never reached it, a script from another version, a managed block edited by hand. It
+says which root features are running and what to run about each problem, most often
+`firefox-custom install`.
 
 ## Where it's installed
 

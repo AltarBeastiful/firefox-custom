@@ -236,7 +236,7 @@ def build_plan(config: dict, source: Path, core: Path):
     plan = record.Plan()
     platform = system.current_platform()
     for fid in enabled:
-        folder = next((d / fid for d in search if (d / fid).is_dir()), None)
+        folder = find_feature(search, fid)
         if folder is None:
             raise ManifestError(f"unknown feature '{fid}' (looked in {', '.join(map(str, search))})")
         manifest = load_feature(folder).manifest
@@ -427,25 +427,83 @@ def status(args) -> int:
     except ff_profiles.ProfileError as e:
         return fail(e)
     try:
-        check_records(args, targets, [record.firefox_install(t.path, install_dir(args)) for t in targets])
-        for target in targets:
+        installs = [record.current_firefox(t.path, install_dir(args)) for t in targets]
+        check_records(args, targets, installs)
+        for target, firefox in zip(targets, installs):
             ff_profiles.report_profile(target, len(targets))
-            status_profile(target.path, recorded_firefox(target.path, args))
-    except record.RecordError as e:
+            status_profile(target.path, firefox)
+    except UnreadableConfig as e:
+        return fail(e, 2)
+    except (record.RecordError, ConfigError, ManifestError) as e:
         return fail(e)
     return 0
 
 
 def status_profile(profile: Path, firefox) -> None:
+    """The features the record lists, then what on disk does not match it."""
     found = record.inspect(profile)
     if not found or not found.features:
         print("no features installed")
-    else:
-        print("installed features:")
-        for fid, values in found.features.items():
-            print(f"  {fid}")
-            for name, value in values.items():
-                print(f"    {name} = {value}")
+        print_autoconfig(firefox)
+        return
+    scripts, mismatched = current_scripts(profile, found.features)
+    health = record.check(profile, firefox, scripts)
+    print("installed features:")
+    for fid, values in found.features.items():
+        print(f"  {fid}{root_label(fid, health) if fid in scripts else ''}")
+        for name, value in values.items():
+            print(f"    {name} = {value}")
+    print_autoconfig(firefox)
+    print_problems(mismatched + health.problems)
+
+
+def root_label(fid: str, health: record.Health) -> str:
+    if fid in health.running:
+        return " (root feature, running)"
+    if fid in health.switched_off:
+        return " (root feature, switched off: autoconfig is off for this profile)"
+    return " (root feature, not running)"
+
+
+def current_scripts(profile: Path, features: dict):
+    """This version's script of each recorded feature that has one, and the problems of the
+    recorded features this version does not have or no longer matches (left out of the scripts).
+
+    Features are looked up where the profile's config says.
+    """
+    path = profile_config_path(profile.name)
+    config = read_config(path) if path.is_file() else {}
+    search = feature_search_dirs(config, path, BUILTIN_FEATURES)
+    plan, problems = record.Plan(), []
+    for fid, values in features.items():
+        folder = find_feature(search, fid)
+        if folder is None:
+            problems.append(record.Problem(f"feature {fid} is not in this version",
+                                           "run `firefox-custom configure` to drop it"))
+            continue
+        try:
+            manifest = load_feature(folder).manifest
+            add_feature(plan, fid, folder, manifest, option_values(fid, manifest, values))
+        except (ManifestError, ConfigError) as e:
+            problems.append(record.Problem(f"feature {fid} does not match this version ({e})"))
+    return dict(plan.scripts), problems
+
+
+def find_feature(search: list, fid: str) -> Path | None:
+    """The folder of feature `fid`: the first of `search` that has one."""
+    return next((d / fid for d in search if (d / fid).is_dir()), None)
+
+
+def print_problems(problems: list) -> None:
+    if not problems:
+        print("no problems found")
+        return
+    print("problems:")
+    for problem in problems:
+        print(f"  {problem.what}\n    fix: {problem.fix}")
+
+
+def print_autoconfig(firefox) -> None:
     if firefox is not None:
         if firefox.kind == "snap":
             print("autoconfig: unavailable (snap)")

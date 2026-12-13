@@ -6,6 +6,7 @@ install, and whether the scripts reached its `mozilla.cfg`. Choosing the feature
 elsewhere and handed in as a Plan.
 """
 import configparser
+import hashlib
 import json
 import os
 import re
@@ -25,6 +26,7 @@ END = "// END firefox-custom"
 CSS_BEGIN = "/* BEGIN firefox-custom (managed block, do not edit) */"
 CSS_END = "/* END firefox-custom */"
 PREF_NAME_RE = re.compile(r'^\s*user_pref\(\s*"((?:[^"\\]|\\.)*)"\s*,', re.M)
+MANAGED_BLOCKS = {"user.js": (BEGIN, END), "chrome/userChrome.css": (CSS_BEGIN, CSS_END)}
 OLD_VERSION_ADVICE = "run `uvx firefox-custom@0.3.0 uninstall --all-profiles` first"
 
 
@@ -100,6 +102,102 @@ def is_customized(profile: Path) -> bool:
     return bool(data and data.get("features"))
 
 
+@dataclass
+class Problem:
+    """Something on disk that does not match the record, and what to run about it."""
+    what: str
+    fix: str = "run `firefox-custom install`"
+
+
+@dataclass
+class Health:
+    """What `check` finds on disk for a profile."""
+    running: list[str] = field(default_factory=list)       # root features whose script runs in it
+    switched_off: list[str] = field(default_factory=list)  # root features it left off (no autoconfig)
+    problems: list[Problem] = field(default_factory=list)
+
+
+def check(profile: Path, firefox: system.Install | None, scripts: dict) -> Health:
+    """Compare the profile's record with the files on disk.
+
+    `firefox` is the Firefox install the profile runs with; `scripts` maps each recorded
+    feature with a script to this version's text of it.
+    """
+    data = _load(profile) or {}
+    health = Health()
+    for name, written in data.get("blocks", {}).items():
+        on_disk = _block_hash(profile, name)
+        if on_disk != written:
+            health.problems.append(Problem(f"the managed block of {profile / name} was "
+                                           f"{'removed' if on_disk is None else 'edited'} by hand"))
+    switched_on = [fid for fid in data.get("switched_on", []) if fid in scripts]
+    if "switched_on" in data:   # records written before feature switches do not say
+        health.switched_off = [fid for fid in scripts if fid not in switched_on]
+    if not switched_on:
+        return health
+    stopped = _why_scripts_cannot_run(firefox, data)
+    if stopped is not None:
+        health.problems.append(stopped)
+        return health
+    _, user_block, _ = split_block(_read_text(profile / "user.js") or "")
+    cfg_now = dict(system.cfg_scripts(_read_text(firefox.cfg) or ""))
+    for fid in switched_on:
+        if fid not in cfg_now:
+            health.problems.append(Problem(f"the script of {fid} is not in {firefox.cfg}; "
+                                           "it is not running"))
+            continue
+        if cfg_now[fid].rstrip("\n") != _behind_switch(fid, scripts[fid]):
+            health.problems.append(Problem(f"the script of {fid} in {firefox.cfg} "
+                                           "differs from this version's"))
+        if _switch_line(fid, True) in (user_block or ""):
+            health.running.append(fid)
+    return health
+
+
+def _block_hash(profile: Path, name: str) -> str | None:
+    """A hash of the managed block of a profile file, None when it has none."""
+    path = profile / name
+    text = _read_text(path) if path.is_file() else None
+    _, block, _ = split_block(text or "", *MANAGED_BLOCKS[name])
+    if block is None:
+        return None
+    return hashlib.sha256(block.replace("\r\n", "\n").strip().encode("utf-8")).hexdigest()
+
+
+def _block_hashes(profile: Path) -> dict:
+    """The hash of each managed block the profile's files hold (one that cannot be read is left out)."""
+    hashes = {}
+    for name in MANAGED_BLOCKS:
+        try:
+            found = _block_hash(profile, name)
+        except OSError:
+            continue
+        if found is not None:
+            hashes[name] = found
+    return hashes
+
+
+def _why_scripts_cannot_run(firefox: system.Install | None, data: dict) -> Problem | None:
+    """Why Firefox does not load our mozilla.cfg for the profile, or None when it does."""
+    if firefox is None:
+        return Problem("no Firefox install found; root features are not running",
+                       "run `firefox-custom install --install-dir <Firefox folder>`")
+    if not firefox.supports_autoconfig:
+        return Problem("snap Firefox does not support autoconfig; root features are not running",
+                       "use Firefox from mozilla.org or your distribution's package to run them")
+    if not data.get("scripts_in_cfg"):
+        return Problem(f"the scripts of the root features did not reach {firefox.cfg} "
+                       "(the step that writes next to Firefox failed); root features are not running")
+    for path in (firefox.cfg, firefox.loader):
+        if not path.exists():
+            return Problem(f"{path} is missing (a Firefox update removes it); "
+                           "root features are not running")
+        if not system.is_ours(path):
+            return Problem(f"{path} was not written by firefox-custom; root features are not running",
+                           f"move {path} away, then run `firefox-custom install`")
+    return None
+
+
 # ---- which Firefox install a profile uses
 
 def firefox_install(profile: Path, install_dir: Path | None = None) -> system.Install | None:
@@ -111,6 +209,16 @@ def firefox_install(profile: Path, install_dir: Path | None = None) -> system.In
     if last is not None:
         return system.detect_install(last, platform)
     return system.detect_install(None, platform)
+
+
+def current_firefox(profile: Path, install_dir: Path | None = None) -> system.Install | None:
+    """The Firefox install the profile runs with: `install_dir`, else its last Firefox
+    (compatibility.ini), else the one its record names, else the usual places."""
+    if install_dir is None and _last_platform_dir(profile) is None:
+        found = inspect(profile)
+        if found is not None and found.firefox is not None:
+            return found.firefox
+    return firefox_install(profile, install_dir)
 
 
 def _last_platform_dir(profile: Path) -> Path | None:
@@ -418,11 +526,15 @@ def _switch_lines(plan: Plan, autoconfig: bool, switched_on: list) -> list:
         switches.setdefault(fid, False)
     lines = ["// feature switches and option values"] if switches else []
     for fid, on in switches.items():
-        lines.append(f"user_pref({json.dumps(feature_pref(fid))}, {'true' if on else 'false'});")
+        lines.append(_switch_line(fid, on))
         if on:
             lines += [f"user_pref({json.dumps(feature_pref(fid, name))}, {json.dumps(str(value))});"
                       for name, value in plan.features.get(fid, {}).items()]
     return lines
+
+
+def _switch_line(fid: str, on: bool) -> str:
+    return f"user_pref({json.dumps(feature_pref(fid))}, {'true' if on else 'false'});"
 
 
 def _behind_switch(fid: str, js: str) -> str:
@@ -457,6 +569,8 @@ def apply(profile: Path, plan: Plan, firefox: system.Install | None, autoconfig:
         if autoconfig:
             in_cfg = _add_scripts(firefox, plan.scripts, profile)
     finally:
+        # What the managed blocks hold now, so `check` sees a block edited by hand.
+        data["blocks"] = _block_hashes(profile)
         # Saved even when a step failed, so a re-run knows this profile and finishes the job.
         data.update({
             "format": FORMAT,

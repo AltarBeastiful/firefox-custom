@@ -36,3 +36,6 @@ _Avoid_: gate, flag
 
 **Shared files**:
 Files several profiles depend on at once: `mozilla.cfg` and its loader (per Firefox install, across all OS users) and the generated color profile (per OS user).
+
+**Managed block**:
+The marked part of a profile's `user.js` or `userChrome.css` that firefox-custom writes; the rest of the file is the person's own.
