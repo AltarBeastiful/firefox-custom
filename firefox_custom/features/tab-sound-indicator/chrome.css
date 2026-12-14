@@ -20,7 +20,9 @@
   order: 2;
 }
 
-/* Pinned tabs: the indicator always replaces the favicon */
+/* Pinned tabs: the indicator always replaces the favicon, and Firefox's mute
+   button over it never shows. While the camera, microphone or screen is shared,
+   the favicon and its recording icon win, as in Chrome */
 #tabbrowser-tabs[orient="horizontal"] .tabbrowser-tab[pinned] {
   .tab-icon-stack:is([soundplaying], [muted], [activemedia-blocked]):not([sharing], [crashed]) {
     display: none !important;
@@ -34,6 +36,14 @@
     background-repeat: no-repeat !important;
     -moz-context-properties: fill;
     fill: currentColor;
+  }
+
+  .tab-icon-overlay:not([crashed]) {
+    display: none !important;
+  }
+
+  .tab-content:has(> .tab-icon-stack[sharing]) > .tab-audio-button {
+    display: none !important;
   }
 
   .tab-audio-button[soundplaying] {
@@ -75,6 +85,10 @@
 
   .tab-audio-button {
     margin-inline: auto !important;
+  }
+
+  .tab-content:has(> .tab-icon-stack[sharing]) > .tab-audio-button {
+    display: none !important;
   }
 
   .tab-content:has(> .tab-icon-stack:is([soundplaying], [muted], [activemedia-blocked]):not([sharing], [crashed])) > .tab-label-container {
