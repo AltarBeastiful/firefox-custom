@@ -33,7 +33,7 @@ user_pref("network.proxy.ssl_port", 9);
 
 # Put around the installed scripts in mozilla.cfg. Most scripts act when the first
 # window has started, so Firefox quits a little after that, not before.
-SMOKE_HARNESS = """const smoke = { errors: [], complete: false, ran: [] };
+SMOKE_HARNESS = """const smoke = { errors: [], complete: false, ran: [], pending: [] };
 Services.console.registerListener(message => {
   if (!(message instanceof Ci.nsIScriptError) || message.flags & Ci.nsIScriptError.warningFlag) {
     return;
@@ -46,6 +46,8 @@ Services.console.registerListener(message => {
 const quitAfterStartup = win => {
   Services.obs.removeObserver(quitAfterStartup, "browser-delayed-startup-finished");
   win.setTimeout(async () => {
+    // A test script that is still working holds the quit back.
+    await Promise.allSettled(smoke.pending.splice(0));
     await win.IOUtils.writeUTF8(REPORT, JSON.stringify(smoke));
     Services.startup.quit(Ci.nsIAppStartup.eForceQuit);
   }, 2000);

@@ -266,7 +266,14 @@ try {
           if (shortcuts && await shortcuts.isActive(context)) {
             return null;
           }
-          return pageFor(context.trimmedSearchString);
+          const hit = await pageFor(context.trimmedSearchString);
+          // A space the completion does not go on with: the user is writing
+          // something else. The field is left alone and the search is on top.
+          const spaced = context.searchString.toLowerCase();
+          if (spaced != typed && !hit?.text?.toLowerCase().startsWith(spaced)) {
+            return null;
+          }
+          return hit;
         })().catch(ex => {
           Components.utils.reportError(ex);
           return null;
@@ -309,7 +316,8 @@ try {
         }
         // Chrome's inline completion: the typed text, then the rest of the title
         // selected. Enter opens the page, whatever the field shows.
-        const typed = context.trimmedSearchString;
+        // Spaces included: the field is set to this value.
+        const typed = context.searchString;
         const complete = text && Services.prefs.getBoolPref("browser.urlbar.autoFill", true) &&
           text.toLowerCase().startsWith(typed.toLowerCase());
         const value = complete ? typed + text.slice(typed.length) : typed;
@@ -325,7 +333,7 @@ try {
             selectionStart: typed.length,
             selectionEnd: value.length,
             type: "adaptive_url",
-            adaptiveHistoryInput: typed.toLowerCase(),
+            adaptiveHistoryInput: context.trimmedSearchString.toLowerCase(),
             noVisitAction: true,
           },
           payload,
