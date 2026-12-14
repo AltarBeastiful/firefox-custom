@@ -40,6 +40,12 @@ PROBE = """{
       urlbar.value = "";
       urlbar.focus();
       const states = [];
+      // Every time the blue hint is hidden or rewritten while typing.
+      const hint = win.document.getElementById("firefox-custom-address-hint");
+      const hints = [];
+      const watch = new win.MutationObserver(() =>
+        hints.push(hint.style.display == "none" ? null : hint.textContent));
+      watch.observe(hint, { attributes: true, childList: true });
       for (const key of text) {
         const event = new win.KeyboardEvent("", { key });
         keyboard.keydown(event);
@@ -47,8 +53,10 @@ PROBE = """{
         await sleep(100);
         await urlbar.lastQueryContextPromise;
         await sleep(200);
-        states.push([field.value, field.value.slice(0, field.selectionStart)]);
+        const shown = hint.style.display == "none" ? null : hint.textContent;
+        states.push([field.value, field.value.slice(0, field.selectionStart), shown, hints.splice(0)]);
       }
+      watch.disconnect();
       smoke.ran.push(states);
     }
   };
@@ -81,11 +89,20 @@ class UrlbarTypingTests(FirefoxCopyCase):
     def test_space_can_be_typed_while_a_completion_shows(self):
         domain, title = self.type("mus ", "google c")
         # A domain is being completed: the space is typed and ends the completion.
-        self.assertEqual(["musescore.com/", "mus"], domain[2])
-        self.assertEqual(["mus ", "mus "], domain[3])
+        self.assertEqual(["musescore.com/", "mus"], domain[2][:2])
+        self.assertEqual(["mus ", "mus "], domain[3][:2])
         # A title that goes on after the space keeps completing.
         self.assertEqual("google ", title[6][1])
         self.assertEqual("google C", title[7][1].replace("google c", "google C"))
+
+    def test_address_hint_stays_put_while_the_suggestion_does(self):
+        title, = self.type("google cal")
+        hint = " - calendar.google.com/"
+        first = next(i for i, state in enumerate(title) if state[2] == hint)
+        self.assertLess(first, len(title) - 3, "the hint came too late to test anything")
+        for _, typed, shown, changes in title[first + 1:]:
+            self.assertEqual(hint, shown, typed)
+            self.assertNotIn(None, changes, f"the hint flashed at {typed!r}")
 
 
 if __name__ == "__main__":

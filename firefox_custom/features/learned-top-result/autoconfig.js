@@ -399,6 +399,7 @@ try {
     const urlbar = win.gURLBar;
     const field = urlbar.inputField;
     const hint = doc.createElementNS("http://www.w3.org/1999/xhtml", "span");
+    hint.id = "firefox-custom-address-hint";
     Object.assign(hint.style, {
       position: "fixed", display: "none", pointerEvents: "none", whiteSpace: "pre",
       overflow: "hidden", textOverflow: "ellipsis", color: "#8ab4f8", zIndex: "2147483647",
@@ -406,10 +407,39 @@ try {
     doc.documentElement.appendChild(hint);
     const canvas = doc.createElementNS("http://www.w3.org/1999/xhtml", "canvas").getContext("2d");
 
-    const hide = () => { hint.style.display = "none"; };
+    // The field value the hint was last drawn after.
+    let drawn = null;
+    const hide = () => {
+      drawn = null;
+      hint.style.display = "none";
+    };
+    // Still after what it was drawn for, or what has been typed on from there.
+    const holds = () => drawn != null && field.value.toLowerCase().startsWith(drawn.toLowerCase());
+    // Puts the hint after the end of the field text.
+    const draw = () => {
+      const value = field.value;
+      const style = win.getComputedStyle(field);
+      canvas.font = style.font;
+      const rect = field.getBoundingClientRect();
+      const left = rect.left + parseFloat(style.paddingLeft) +
+        canvas.measureText(value).width - field.scrollLeft;
+      const maxWidth = rect.right - left - 40;
+      if (maxWidth < 60) {
+        return hide();
+      }
+      drawn = value;
+      Object.assign(hint.style, {
+        display: "block", font: style.font, left: left + "px", top: rect.top + "px",
+        height: rect.height + "px", lineHeight: rect.height + "px", maxWidth: maxWidth + "px",
+      });
+    };
     const show = () => {
       const result = urlbar._resultForCurrentValue;
       const value = field.value;
+      // The next query is still running: the hint stays until it answers.
+      if (urlbar.focused && !result && holds()) {
+        return draw();
+      }
       if (!urlbar.focused || result?.providerName != "LearnedTopResult" ||
           !result.autofill || value != result.autofill.value) {
         return hide();
@@ -420,20 +450,8 @@ try {
       if (value.toLowerCase().startsWith(domain.toLowerCase())) {
         return hide();
       }
-      const style = win.getComputedStyle(field);
-      canvas.font = style.font;
-      const rect = field.getBoundingClientRect();
-      const left = rect.left + parseFloat(style.paddingLeft) +
-        canvas.measureText(value).width - field.scrollLeft;
-      const maxWidth = rect.right - left - 40;
-      if (maxWidth < 60) {
-        return hide();
-      }
       hint.textContent = " - " + address;
-      Object.assign(hint.style, {
-        display: "block", font: style.font, left: left + "px", top: rect.top + "px",
-        height: rect.height + "px", lineHeight: rect.height + "px", maxWidth: maxWidth + "px",
-      });
+      draw();
     };
 
     const view = urlbar.view;
@@ -446,7 +464,10 @@ try {
       win.setTimeout(show, 120);
       return out;
     };
-    field.addEventListener("input", hide);
+    // Hiding on every key would make it flash. Firefox has already completed the
+    // field again (this listener is after its own), so it is kept when the
+    // suggestion holds; the results of the new query then confirm or replace it.
+    field.addEventListener("input", () => holds() ? draw() : hide());
     field.addEventListener("blur", hide);
     field.addEventListener("keydown", e => { if (e.key == "Enter" || e.key == "Escape") hide(); });
     field.addEventListener("scroll", show);
