@@ -212,6 +212,29 @@ class LearnedTopResultTests(AddressBarBase):
         self.assertEqual(0, check.returncode, check.stderr)
 
 
+class ForgivingDeleteTests(AddressBarBase):
+    SWITCH = 'user_pref("firefox-custom.forgiving-delete.enabled", %s);'
+
+    def test_deletions_never_block_and_learned_top_result_completes_again(self):
+        result = self.install(**{"forgiving-delete": True, "learned-top-result": True})
+        self.assertEqual(0, result.returncode, result.stderr)
+        # Set on the default branch: nothing stays behind once the feature is off.
+        for needle in ("getDefaultBranch", "autoFill.backspaceThreshold",
+                       'getBoolPref("firefox-custom.forgiving-delete.enabled", false)'):
+            self.assertIn(needle, self.cfg)
+        self.assertNotIn("backspaceThreshold", self.user_js)
+        self.assertIn(self.SWITCH % "true", self.user_js)
+        self.install(**{"forgiving-delete": False, "learned-top-result": True})
+        self.assertIn(self.SWITCH % "false", self.user_js)
+
+    def test_it_is_opt_in(self):
+        cfg = self.sandbox.write("config.toml", 'extends = "chrome-parity"\n')
+        self.sandbox.run(
+            "install", "--config", str(cfg), "--profile", str(self.sandbox.profile),
+            "--install-dir", str(self.sandbox.install_dir))
+        self.assertNotIn("forgiving-delete.enabled\", true", self.user_js)
+
+
 class UrlbarResultsStyleTests(AddressBarBase):
     def test_rows_have_no_history_or_tab_badge(self):
         self.install(**{"urlbar-results-style": True})

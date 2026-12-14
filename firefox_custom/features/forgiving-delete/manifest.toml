@@ -1,0 +1,9 @@
+id = "forgiving-delete"
+title = "Forgiving delete in the address bar"
+description = "As in Chrome, deleting a completion never blocks the site (Firefox blocks it for two days after the third time), and completion comes back as soon as you type again."
+category = "address bar"
+platforms = ["linux", "windows", "macos"]
+root = true
+tested_versions = ["162.0"]
+requires = []
+conflicts = []

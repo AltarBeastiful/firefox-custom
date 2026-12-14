@@ -13,6 +13,7 @@ No hand-editing of `userChrome.css` or `user.js`.
 - **Chrome context menus:** same order, sizes and shortcut hints, plus Translate Page.
 - **Address bar behavior:** site favicon while you type, latest favicon always saved, history autofill, no trending searches.
 - **Learned top result:** the address bar completes the site you usually pick for what you type.
+- **Forgiving delete** (opt-in): deleting a completion never blocks the site.
 - **Site shortcuts:** a search engine without `%s` opens its site from its keyword.
 - **Address bar highlights:** Chrome's soft grey selected row and muted text selection.
 - **Toolbar separators** before the profile button and after the extensions button.

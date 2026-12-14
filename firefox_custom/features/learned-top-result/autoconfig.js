@@ -444,9 +444,10 @@ try {
     field.addEventListener("scroll", show);
   };
 
-  // As in Chrome: once the user deletes text, nothing completes again until the
-  // field is emptied or left, so typing on keeps the search on top. Firefox
-  // completes again at the next typed character; its own check is the place to say no.
+  // Once the user deletes text, nothing completes again until the field is
+  // emptied or left, so typing on keeps the search on top. Firefox (like Chrome)
+  // completes again at the next typed character; its own check is the place to
+  // say no. The forgiving-delete feature keeps that behaviour.
   const stopCompletingAfterDeletion = win => {
     const urlbar = win.gURLBar;
     const field = urlbar.inputField;
@@ -480,7 +481,9 @@ try {
     try {
       registerProvider();
       addAddressHint(win);
-      stopCompletingAfterDeletion(win);
+      if (!Services.prefs.getBoolPref("firefox-custom.forgiving-delete.enabled", false)) {
+        stopCompletingAfterDeletion(win);
+      }
     } catch (ex) {
       Components.utils.reportError(ex);
     }
