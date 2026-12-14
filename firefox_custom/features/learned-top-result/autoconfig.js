@@ -133,14 +133,20 @@ try {
         reason = winner.page.picks >= cfg.prefixPicks || !winner.page.habit ? "learned" : "habit";
       }
 
-      // What can follow the typed text: the title (if short), else the most used text
-      // typed before for this page, else the host of a home page.
-      const { c, titleMatch, hostMatch } = winner.page;
+      // What can follow the typed text. When the site's host starts with it, the
+      // address, as Chrome and Firefox's own autofill do from the first letter, so
+      // that typing on changes nothing; the host alone if the address is too long.
+      // Else the title (if short), else the most used text typed before for this page.
+      const { c, titleMatch } = winner.page;
+      const host = noWww(c.host);
+      const address = c.url.replace(/^[a-z][a-z0-9+.-]*:\/\/(?:www\.)?/i, "");
+      const fromAddress = !host.startsWith(text) ? null
+        : address.length <= cfg.maxTitle ? address : host + "/";
       const learned = (c.inputs || [])
         .filter(([input]) => input.toLowerCase().startsWith(text) && input.length > n)
         .sort((a, b) => b[1] - a[1] || a[0].length - b[0].length)[0];
-      const completion = titleMatch && c.title.length <= cfg.maxTitle ? c.title
-        : learned ? learned[0] : hostMatch ? noWww(c.host) + "/" : null;
+      const completion = fromAddress || (titleMatch && c.title.length <= cfg.maxTitle ? c.title
+        : learned ? learned[0] : null);
       return { url: c.url, title: c.title, text: completion, reason };
     };
     // </matcher>
@@ -401,8 +407,9 @@ try {
         return hide();
       }
       const address = result.payload.url.replace(/^[a-z][a-z0-9+.-]*:\/\/(?:www\.)?/i, "");
-      // The field already shows the address when it was completed with it.
-      if (address.toLowerCase().startsWith(value.toLowerCase())) {
+      // The field already shows the domain when it was completed with the address.
+      const domain = address.split(/[/?#]/)[0];
+      if (value.toLowerCase().startsWith(domain.toLowerCase())) {
         return hide();
       }
       const style = win.getComputedStyle(field);

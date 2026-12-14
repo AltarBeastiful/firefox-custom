@@ -18,8 +18,10 @@ a habit is one use per 4 days of visits (at most 30 days).
 3. Sites not visited for a year are ignored. Pages of one site never compete, and the page picked most
    for the text stands for the site. A shorter learned text is no evidence for a longer typed one
    ("a" learned, "ab" typed), nor is one pick.
-4. What follows the typed text inline: the title when it starts with it and is at most 60 characters,
-   else the most used learned text that starts with it, else the host of a home page, else nothing.
+4. What follows the typed text inline: the address when the host starts with the text (the host alone
+   if the address is over 60 characters), so typing on does not change it; else the title when it starts
+   with it and is at most 60 characters, else the most used learned text that starts with it, else
+   nothing. When the completion does not show the domain, it is written after the field text.
 
 Picking the completed page records the typed text for it, so "mus" completed and picked three times
 makes "mu" complete too.

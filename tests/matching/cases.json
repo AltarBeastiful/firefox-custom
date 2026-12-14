@@ -314,6 +314,21 @@
       "days": 1,
       "idleDays": 30,
       "inputs": []
+    },
+    "claude": {
+      "url": "https://claude.ai/",
+      "title": "Claude",
+      "host": "claude.ai",
+      "root": true,
+      "visits": 200,
+      "days": 60,
+      "idleDays": 0,
+      "inputs": [
+        [
+          "cla",
+          3
+        ]
+      ]
     }
   },
   "cases": [
@@ -327,7 +342,7 @@
       "expect": {
         "url": "https://music.youtube.com/",
         "reason": "learned",
-        "text": "music"
+        "text": "music.youtube.com/"
       }
     },
     {
@@ -372,7 +387,7 @@
       "expect": {
         "url": "https://music.youtube.com/",
         "reason": "habit",
-        "text": "music"
+        "text": "music.youtube.com/"
       }
     },
     {
@@ -404,7 +419,7 @@
       "expect": {
         "url": "https://musescore.com/",
         "reason": "exact",
-        "text": "Musescore"
+        "text": "musescore.com/"
       }
     },
     {
@@ -512,7 +527,7 @@
       "expect": {
         "url": "https://mail.google.com/mail/u/0/",
         "reason": "learned",
-        "text": "mail"
+        "text": "mail.google.com/mail/u/0/"
       }
     },
     {
@@ -556,7 +571,7 @@
       "expect": {
         "url": "https://music.youtube.com/",
         "reason": "learned",
-        "text": "music"
+        "text": "music.youtube.com/"
       }
     },
     {
@@ -588,7 +603,7 @@
       "expect": {
         "url": "https://music.youtube.com/",
         "reason": "learned",
-        "text": "music"
+        "text": "music.youtube.com/"
       }
     },
     {
@@ -641,7 +656,7 @@
       "expect": {
         "url": "https://www.amazon.fr/",
         "reason": "exact",
-        "text": "Amazon.fr"
+        "text": "amazon.fr/"
       }
     },
     {
@@ -715,7 +730,7 @@
       "expect": null
     },
     {
-      "name": "ama: home page title and host both match -> title",
+      "name": "ama: home page title and host both match -> the host",
       "typed": "ama",
       "use": [
         "amazon",
@@ -724,7 +739,7 @@
       "expect": {
         "url": "https://www.amazon.fr/",
         "reason": "habit",
-        "text": "Amazon.fr"
+        "text": "amazon.fr/"
       }
     },
     {
@@ -757,7 +772,7 @@
       "expect": {
         "url": "https://github.com/",
         "reason": "exact",
-        "text": "GitHub"
+        "text": "github.com/"
       }
     },
     {
@@ -770,7 +785,7 @@
       "expect": {
         "url": "https://github.com/",
         "reason": "learned",
-        "text": "GitHub"
+        "text": "github.com/"
       }
     },
     {
@@ -821,7 +836,7 @@
       "expect": {
         "url": "https://music.youtube.com/",
         "reason": "learned",
-        "text": "music"
+        "text": "music.youtube.com/"
       }
     },
     {
@@ -839,7 +854,7 @@
       "expect": {
         "url": "https://music.youtube.com/watch?v=abc",
         "reason": "learned",
-        "text": "music"
+        "text": "music.youtube.com/watch?v=abc"
       }
     },
     {
@@ -876,7 +891,7 @@
       "expect": {
         "url": "https://music.youtube.com/",
         "reason": "learned",
-        "text": "music"
+        "text": "music.youtube.com/"
       }
     },
     {
@@ -1009,6 +1024,42 @@
         "url": "https://www.theblowers.com/",
         "reason": "habit",
         "text": "theblowers.com/"
+      }
+    },
+    {
+      "name": "cl: the title is 'Claude' but the address completes, as at one letter",
+      "typed": "cl",
+      "use": [
+        "claude"
+      ],
+      "expect": {
+        "url": "https://claude.ai/",
+        "reason": "learned",
+        "text": "claude.ai/"
+      }
+    },
+    {
+      "name": "cla: the title is 'Claude' but the address completes, as at one letter",
+      "typed": "cla",
+      "use": [
+        "claude"
+      ],
+      "expect": {
+        "url": "https://claude.ai/",
+        "reason": "exact",
+        "text": "claude.ai/"
+      }
+    },
+    {
+      "name": "claude: the title is 'Claude' but the address completes, as at one letter",
+      "typed": "claude",
+      "use": [
+        "claude"
+      ],
+      "expect": {
+        "url": "https://claude.ai/",
+        "reason": "habit",
+        "text": "claude.ai/"
       }
     }
   ]
