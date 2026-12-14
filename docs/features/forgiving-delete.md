@@ -2,7 +2,7 @@
 
 # Forgiving delete in the address bar
 
-As in Chrome, deleting a completion never blocks the site (Firefox blocks it for two days after the third time), and completion comes back as soon as you type again.
+As in Chrome, deleting a completion never blocks the site (Firefox blocks it for two days after the third time).
 
 - Id: `forgiving-delete`
 - Category: address bar

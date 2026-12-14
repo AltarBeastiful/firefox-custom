@@ -256,8 +256,8 @@ try {
       if (!decisions.has(context)) {
         decisions.set(context, (async () => {
           const typed = context.trimmedSearchString.toLowerCase();
-          // Deleting, pasting, undoing (and typing again after a deletion, see
-          // below): no completion, and the search stays on top.
+          // Deleting, pasting, undoing: no completion, and the search stays on
+          // top. Typing again completes again, as in Chrome.
           if (context.searchMode || !typed || !context.allowAutofill) {
             return null;
           }
@@ -444,46 +444,10 @@ try {
     field.addEventListener("scroll", show);
   };
 
-  // Once the user deletes text, nothing completes again until the field is
-  // emptied or left, so typing on keeps the search on top. Firefox (like Chrome)
-  // completes again at the next typed character; its own check is the place to
-  // say no. The forgiving-delete feature keeps that behaviour.
-  const stopCompletingAfterDeletion = win => {
-    const urlbar = win.gURLBar;
-    const field = urlbar.inputField;
-    let deleted = false;
-    const maybeAutofillPlaceholder = urlbar._maybeAutofillPlaceholder.bind(urlbar);
-    urlbar._maybeAutofillPlaceholder = value => {
-      if (deleted) {
-        urlbar._autofillPlaceholder = null;
-        return false;
-      }
-      return maybeAutofillPlaceholder(value);
-    };
-    field.addEventListener("beforeinput", e => {
-      if (field.value && field.selectionStart == 0 && field.selectionEnd == field.value.length) {
-        // Everything selected, then replaced or deleted: a fresh start.
-        deleted = false;
-      } else if (e.inputType?.startsWith("delete")) {
-        deleted = true;
-      }
-    }, true);
-    field.addEventListener("input", () => {
-      if (!field.value) {
-        deleted = false;
-      }
-    });
-    field.addEventListener("blur", () => { deleted = false; });
-    field.addEventListener("focus", () => { deleted = false; });
-  };
-
   Services.obs.addObserver(win => {
     try {
       registerProvider();
       addAddressHint(win);
-      if (!Services.prefs.getBoolPref("firefox-custom.forgiving-delete.enabled", false)) {
-        stopCompletingAfterDeletion(win);
-      }
     } catch (ex) {
       Components.utils.reportError(ex);
     }

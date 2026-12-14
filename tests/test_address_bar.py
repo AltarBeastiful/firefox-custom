@@ -176,12 +176,6 @@ class LearnedTopResultTests(AddressBarBase):
         # honouring the blocks Firefox sets when completions are backspaced away ...
         for needle in ("context.allowAutofill", "block_pages_until_ms", "block_until_ms"):
             self.assertIn(needle, self.cfg)
-        # ... and nothing completes again after a deletion, until the field is
-        # emptied or left (Firefox's own domain autofill included) ...
-        for needle in ("stopCompletingAfterDeletion", "_maybeAutofillPlaceholder", "beforeinput",
-                       "field.selectionEnd == field.value.length",
-                       "!context.allowAutofill"):
-            self.assertIn(needle, self.cfg)
         # ... with the address shown after the completed text in the field, as a
         # display-only hint (the field text stays what Enter opens) ...
         for needle in ("addAddressHint", "onQueryResults", "measureText", "pointerEvents", "#8ab4f8"):
@@ -215,16 +209,15 @@ class LearnedTopResultTests(AddressBarBase):
 class ForgivingDeleteTests(AddressBarBase):
     SWITCH = 'user_pref("firefox-custom.forgiving-delete.enabled", %s);'
 
-    def test_deletions_never_block_and_learned_top_result_completes_again(self):
-        result = self.install(**{"forgiving-delete": True, "learned-top-result": True})
+    def test_deletions_never_block(self):
+        result = self.install(**{"forgiving-delete": True})
         self.assertEqual(0, result.returncode, result.stderr)
         # Set on the default branch: nothing stays behind once the feature is off.
-        for needle in ("getDefaultBranch", "autoFill.backspaceThreshold",
-                       'getBoolPref("firefox-custom.forgiving-delete.enabled", false)'):
+        for needle in ("getDefaultBranch", "autoFill.backspaceThreshold"):
             self.assertIn(needle, self.cfg)
         self.assertNotIn("backspaceThreshold", self.user_js)
         self.assertIn(self.SWITCH % "true", self.user_js)
-        self.install(**{"forgiving-delete": False, "learned-top-result": True})
+        self.install(**{"forgiving-delete": False})
         self.assertIn(self.SWITCH % "false", self.user_js)
 
     def test_it_is_opt_in(self):
