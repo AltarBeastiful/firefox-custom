@@ -180,8 +180,6 @@ def apply_configs(args, configure: bool) -> int:
     if system.running_as_root():
         return fail(ROOT_REFUSAL)
     was_running = system.running_firefox()
-    if not refuse_if_running(args):
-        return 1
     try:
         targets = given_profiles(args)
         if args.config:
@@ -210,8 +208,6 @@ def apply_configs(args, configure: bool) -> int:
         return fail(f"cannot save the config: {e}")
     if not args.config and any(job.header for job in jobs):
         wizard.show_extensions()
-    if not was_running and not refuse_if_running(args):  # Firefox may have started meanwhile
-        return 1
     warn_versions(jobs, installs, args.firefox_version)
     failed = None
     for job, firefox in zip(jobs, installs):
@@ -225,6 +221,12 @@ def apply_configs(args, configure: bool) -> int:
             failed = e
             print(f"error: {e}\nthe profile part is installed, but the scripts did not reach "
                   f"mozilla.cfg; run install again to finish", file=sys.stderr)
+    # Firefox reads what was written at startup. It may have started during the wizard.
+    if was_running or system.running_firefox():
+        print("\nFirefox is running: restart it to apply the changes.")
+        if any(job.plan.keys for job in jobs):
+            print("Keyboard shortcuts were installed: until that restart, do not change shortcuts "
+                  "in Firefox,\nor it may overwrite them.")
     return 1 if failed else 0
 
 
@@ -588,7 +590,8 @@ def add_profile_options(p) -> None:
 
 
 def add_install_options(p) -> None:
-    p.add_argument("--allow-running", action="store_true", help="only warn while Firefox runs")
+    # Install no longer refuses a running Firefox: still accepted, so old commands work.
+    p.add_argument("--allow-running", action="store_true", help=argparse.SUPPRESS)
     p.add_argument("--no-autoconfig", action="store_true", help="profile layer only (no root needed)")
     p.add_argument("--firefox-version", help="Firefox version (default: read from the install directory)")
     p.add_argument("--features-dir", help="feature folders (default: shipped features)")

@@ -187,12 +187,6 @@ class CheckBeforeAskingTests(WizardCase):
         self.assertFalse(self.saved.exists())
         self.assertFalse((self.default / "user.js").exists())
 
-    def test_with_firefox_running_the_wizard_stops_before_its_first_question(self):
-        self.sandbox.set_running("firefox")
-        r = self.wizard("", "", "", "")
-        self.assert_stopped_before_asking(r)
-        self.assertIn("Firefox is running", r.stderr)
-
     def test_with_no_profile_found_the_wizard_stops_before_its_first_question(self):
         (self.ff / "profiles.ini").unlink()
         r = self.wizard("", "", "", "")
@@ -217,7 +211,7 @@ class CheckBeforeAskingTests(WizardCase):
         self.assert_stopped_before_asking(r)
         self.assertIn("does not exist", r.stderr)
 
-    def test_firefox_started_during_the_questions_still_stops_the_install(self):
+    def test_firefox_started_during_the_questions_asks_for_a_restart(self):
         # The fake process list is the profile's config file: the wizard saves it before installing,
         # and a feature with id "firefox" puts "firefox = true" in it, so Firefox "runs" by then.
         self.sandbox.processes = self.sandbox.write("cfg/profiles/abc.default-release.toml", "")
@@ -226,9 +220,9 @@ class CheckBeforeAskingTests(WizardCase):
                            'platforms = ["linux"]\nroot = false\ntested_versions = ["161.0"]\n'
                            'requires = []\nconflicts = []\n')
         r = self.wizard("firefox", "", "", extra=("--profile", "default"), command="configure")
-        self.assertNotEqual(0, r.returncode)
-        self.assertIn("Firefox is running", r.stderr)
-        self.assertFalse((self.default / "user.js").exists())
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertIn("restart it to apply", r.stdout)
+        self.assertTrue((self.default / "user.js").exists())
 
 
 class PerProfileConfigTests(WizardCase):

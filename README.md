@@ -38,8 +38,10 @@ then run `firefox-custom install`. Without either, Python 3.11+ is enough: downl
 the [latest release](https://github.com/AltarBeastiful/firefox-custom/releases/latest)
 and run `python3 -m firefox_custom install` from the unpacked folder.
 
-Close Firefox first. The wizard asks for the profile, then lets you pick features and
-options (such as pinned tab width), and saves your choices as that profile's config.
+The wizard asks for the profile, then lets you pick features and options (such as pinned
+tab width), and saves your choices as that profile's config. Firefox may stay open: restart
+it to apply them, and leave its keyboard shortcuts alone until then, or it may overwrite
+the ones just installed.
 
 ## Usage
 

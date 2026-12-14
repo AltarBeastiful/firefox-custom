@@ -341,12 +341,23 @@ class RunningFirefoxTests(LayerCase):
         super().setUp()
         self.feature("p", {"chrome.css": "#p {}\n"})
 
-    def test_install_refuses_while_firefox_runs(self):
+    def test_install_goes_ahead_while_firefox_runs_and_asks_for_a_restart(self):
         self.sandbox.set_running("bash", "firefox")
         result = self.install(["p"])
-        self.assertNotEqual(0, result.returncode)
-        self.assertIn("running", result.stderr.lower())
-        self.assertFalse(self.css.exists())
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertTrue(self.css.exists())
+        self.assertIn("restart it to apply", result.stdout)
+        self.assertNotIn("Keyboard shortcuts", result.stdout)
+
+    def test_shortcuts_installed_under_a_running_firefox_are_flagged(self):
+        self.feature("k", {"keys.json": '{"key_netmonitor": {"modifiers": "accel,shift", "key": "N"}}'})
+        self.sandbox.set_running("firefox")
+        result = self.install(["k"])
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn("do not change shortcuts", result.stdout)
+
+    def test_no_restart_is_asked_for_when_firefox_is_closed(self):
+        self.assertNotIn("restart", self.install(["p"]).stdout)
 
     def test_uninstall_refuses_while_firefox_runs(self):
         self.install(["p"])
@@ -354,16 +365,22 @@ class RunningFirefoxTests(LayerCase):
         self.assertNotEqual(0, self.cmd("uninstall").returncode)
         self.assertTrue(self.css.exists())
 
-    def test_allow_running_downgrades_to_warning(self):
+    def test_allow_running_is_still_accepted_by_install(self):
         self.sandbox.set_running("firefox")
-        result = self.install(["p"], "--allow-running")
+        self.assertEqual(0, self.install(["p"], "--allow-running").returncode)
+
+    def test_allow_running_downgrades_uninstall_to_a_warning(self):
+        self.install(["p"])
+        self.sandbox.set_running("firefox")
+        result = self.cmd("uninstall", "--allow-running")
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertIn("running", result.stderr.lower())
-        self.assertTrue(self.css.exists())
+        self.assertFalse(self.css.exists())
 
     def test_unrelated_processes_do_not_block(self):
+        self.install(["p"])
         self.sandbox.set_running("bash", "firefox-custom-editor")
-        self.assertEqual(0, self.install(["p"]).returncode)
+        self.assertEqual(0, self.cmd("uninstall").returncode)
 
 
 class VersionTests(LayerCase):
