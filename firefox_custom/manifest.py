@@ -142,10 +142,12 @@ def check_option(folder: Path, name: str, opt) -> None:
         if not finite or bounds[0] > bounds[1]:
             raise ManifestError(f"{where} needs finite numbers 'min' and 'max', min not above max")
     if "pattern" in opt:
-        try:
-            ok = opt["type"] == "string" and isinstance(opt["pattern"], str) and re.compile(opt["pattern"])
-        except re.error:
-            ok = False
+        ok = opt["type"] == "string" and isinstance(opt["pattern"], str)
+        if ok:
+            try:
+                re.compile(opt["pattern"])
+            except re.error:
+                ok = False
         if not ok:
             raise ManifestError(f"{where}: 'pattern' must be a regular expression, on a string option")
     if opt["type"] == "enum":

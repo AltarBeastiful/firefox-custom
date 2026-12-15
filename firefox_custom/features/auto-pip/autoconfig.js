@@ -6,21 +6,21 @@
 // window's choices are not written to disk. Fails closed: if the veto cannot be
 // installed, the Firefox setting is turned off for the session.
 
+const PERM = "firefox-custom-auto-pip";
+const GLOBAL_PREF =
+  "media.videocontrols.picture-in-picture.enable-when-switching-tabs.enabled";
+const LABEL = "Auto picture-in-picture on ";
+
+const failClosed = ex => {
+  Components.utils.reportError(ex);
+  try {
+    Services.prefs.setBoolPref(GLOBAL_PREF, false);
+  } catch (e) {
+    Components.utils.reportError(e);
+  }
+};
+
 try {
-  const PERM = "firefox-custom-auto-pip";
-  const GLOBAL_PREF =
-    "media.videocontrols.picture-in-picture.enable-when-switching-tabs.enabled";
-  const LABEL = "Auto picture-in-picture on ";
-
-  const failClosed = ex => {
-    Components.utils.reportError(ex);
-    try {
-      Services.prefs.setBoolPref(GLOBAL_PREF, false);
-    } catch (e) {
-      Components.utils.reportError(e);
-    }
-  };
-
   // The registrable domain of a browser's page, or null (about: pages, IPs,
   // single-label hosts).
   const siteOf = browser => {
@@ -194,13 +194,5 @@ try {
     }
   }, "browser-delayed-startup-finished");
 } catch (ex) {
-  Components.utils.reportError(ex);
-  try {
-    Services.prefs.setBoolPref(
-      "media.videocontrols.picture-in-picture.enable-when-switching-tabs.enabled",
-      false
-    );
-  } catch (e) {
-    Components.utils.reportError(e);
-  }
+  failClosed(ex);
 }
