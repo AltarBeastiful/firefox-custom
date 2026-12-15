@@ -71,6 +71,8 @@ Manifests give no default values: presets do. Users set values in their config
 (`[options.my-feature]` then `width = "large"`) or in a preset it extends, and `install` stops,
 naming the option, when an enabled feature has a value set in neither.
 
+- A string option may have a `pattern` (a regular expression the whole value must match) and a
+  `pattern_hint` shown when it does not.
 - Enum options select files: the installer also reads `options/width/large/prefs.js`
   (and `chrome.css`, `autoconfig.js`, `keys.json`) after the feature's own file.
 - Number and string options are substituted by name: `{{delay}}` in `prefs.js` or

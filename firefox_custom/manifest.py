@@ -121,6 +121,8 @@ def option_value_error(opt: dict, value):
         return f"'{value}' is not one of {', '.join(opt['choices'])}"
     if isinstance(value, str) and "\n" in value:
         return "must be a single line"
+    if kind == "string" and "pattern" in opt and not re.fullmatch(opt["pattern"], value):
+        return f"'{value}' is not valid: {opt.get('pattern_hint') or 'it must match ' + opt['pattern']}"
     return None
 
 
@@ -139,6 +141,13 @@ def check_option(folder: Path, name: str, opt) -> None:
                      and float("-inf") < b < float("inf") for b in bounds)
         if not finite or bounds[0] > bounds[1]:
             raise ManifestError(f"{where} needs finite numbers 'min' and 'max', min not above max")
+    if "pattern" in opt:
+        try:
+            ok = opt["type"] == "string" and isinstance(opt["pattern"], str) and re.compile(opt["pattern"])
+        except re.error:
+            ok = False
+        if not ok:
+            raise ManifestError(f"{where}: 'pattern' must be a regular expression, on a string option")
     if opt["type"] == "enum":
         choices = opt.get("choices")
         if not isinstance(choices, list) or not choices or not all(isinstance(c, str) for c in choices):

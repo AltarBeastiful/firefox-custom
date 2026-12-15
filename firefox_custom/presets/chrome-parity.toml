@@ -15,6 +15,7 @@ hide-autoplay-icon = true
 pinned-tab-close = true
 site-shortcuts = true
 learned-top-result = true
+auto-pip = true
 gamma22-colors = true
 toolbar-separator = true
 urlbar-results-style = true
@@ -23,6 +24,9 @@ urlbar-results-style = true
 # option of a feature above needs its value here.
 [options.pinned-tab-width]
 width = "larger"
+
+[options.auto-pip]
+shortcut = "Alt+Shift+P"
 
 [options.learned-top-result]
 threshold = 2

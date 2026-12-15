@@ -31,6 +31,9 @@ user_pref("browser.urlbar.suggest.trending", false);
 // option: min_days = 3
 // option: prefix_picks = 3
 // option: ratio = 2
+// feature: auto-pip
+// option: shortcut = Alt+Shift+P
+user_pref("media.videocontrols.picture-in-picture.enable-when-switching-tabs.enabled", true);
 // feature: gamma22-colors
 user_pref("gfx.color_management.mode", 1);
 user_pref("gfx.color_management.display_profile", "{DATA_DIR}/icc/srgb-gamma22-firefox.icc");
@@ -52,4 +55,6 @@ user_pref("firefox-custom.learned-top-result.min_visits", "10");
 user_pref("firefox-custom.learned-top-result.min_days", "3");
 user_pref("firefox-custom.learned-top-result.prefix_picks", "3");
 user_pref("firefox-custom.learned-top-result.ratio", "2");
+user_pref("firefox-custom.auto-pip.enabled", true);
+user_pref("firefox-custom.auto-pip.shortcut", "Alt+Shift+P");
 // END firefox-custom

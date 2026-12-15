@@ -1,0 +1,16 @@
+id = "auto-pip"
+title = "Auto picture-in-picture per site"
+description = "On the sites you allow, a video pops out into Picture-in-Picture when you leave its tab and returns when you come back, as in Chrome. Allow a site from the page's right-click menu or with a keyboard shortcut."
+category = "tabs"
+platforms = ["linux", "windows", "macos"]
+root = true
+tested_versions = ["162.0"]
+requires = []
+conflicts = []
+
+[options.shortcut]
+type = "string"
+description = "Key combination that allows or forbids the current site, such as Alt+Shift+P. Empty turns the shortcut off."
+advanced = true
+pattern = '^$|^((Ctrl|Alt|Shift|Meta|Cmd|Option)\+)+[A-Za-z0-9]$'
+pattern_hint = "use modifiers and one letter or digit, such as Alt+Shift+P, or leave it empty"
