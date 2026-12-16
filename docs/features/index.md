@@ -38,7 +38,7 @@ Every feature is a folder with a manifest; this catalogue is generated from them
 
 ## tabs
 
-- [Auto picture-in-picture per site](auto-pip.md): On the sites you allow, a video pops out into Picture-in-Picture when you leave its tab and returns when you come back, as in Chrome. Allow a site from the page's right-click menu or with a keyboard shortcut.
+- [Auto picture-in-picture per site](auto-pip.md): On the sites you allow, a video pops out into Picture-in-Picture when you leave its tab and returns when you come back, as in Chrome. Allow a site from the right-click menu of a page with a video or with a keyboard shortcut.
 - [Chrome-like tab sound indicator](tab-sound-indicator.md): A small non-clickable sound icon on tabs playing audio, replacing the favicon when space is short, as in Chrome.
 - [Ctrl+W twice closes a pinned tab](pinned-tab-close.md): Closing a pinned tab with the keyboard needs a second Ctrl+W within two seconds, announced by a toast, as in Chrome.
 - [Hide the blocked-autoplay icon](hide-autoplay-icon.md): No play-circle icon on tabs whose autoplay media was blocked, as in Chrome; real sound and mute indicators stay.

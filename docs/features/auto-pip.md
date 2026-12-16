@@ -2,7 +2,7 @@
 
 # Auto picture-in-picture per site
 
-On the sites you allow, a video pops out into Picture-in-Picture when you leave its tab and returns when you come back, as in Chrome. Allow a site from the page's right-click menu or with a keyboard shortcut.
+On the sites you allow, a video pops out into Picture-in-Picture when you leave its tab and returns when you come back, as in Chrome. Allow a site from the right-click menu of a page with a video or with a keyboard shortcut.
 
 - Id: `auto-pip`
 - Category: tabs

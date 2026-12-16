@@ -43,6 +43,15 @@ try {
       { privateBrowsingId: browser.contentPrincipal.privateBrowsingId }
     );
 
+  // Firefox's own count of videos the page could pop out (the one behind the
+  // Picture-in-Picture button in the address bar).
+  const hasVideo = browser => {
+    const { PictureInPicture } = ChromeUtils.importESModule(
+      "moz-src:///toolkit/components/pictureinpicture/PictureInPicture.sys.mjs"
+    );
+    return PictureInPicture.getEligiblePipVideoCount(browser).totalPipCount > 0;
+  };
+
   const isAllowed = browser => {
     const site = siteOf(browser);
     return (
@@ -151,7 +160,7 @@ try {
       }, true);
     }
 
-    // Context menu: a checkbox naming the site, in the page menu.
+    // Context menu: a checkbox naming the site, on pages that have a video.
     const popup = doc.getElementById("contentAreaContextMenu");
     const next = doc.getElementById("context-media-eme-separator");
     if (!popup || !next) {
@@ -170,8 +179,8 @@ try {
       try {
         const browser = win.gBrowser.selectedBrowser;
         const site = siteOf(browser);
-        item.hidden = !site;
-        if (site) {
+        item.hidden = !site || !hasVideo(browser);
+        if (!item.hidden) {
           item.setAttribute("label", LABEL + site);
           if (isAllowed(browser)) {
             item.setAttribute("checked", "true");

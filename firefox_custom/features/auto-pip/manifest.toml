@@ -1,6 +1,6 @@
 id = "auto-pip"
 title = "Auto picture-in-picture per site"
-description = "On the sites you allow, a video pops out into Picture-in-Picture when you leave its tab and returns when you come back, as in Chrome. Allow a site from the page's right-click menu or with a keyboard shortcut."
+description = "On the sites you allow, a video pops out into Picture-in-Picture when you leave its tab and returns when you come back, as in Chrome. Allow a site from the right-click menu of a page with a video or with a keyboard shortcut."
 category = "tabs"
 platforms = ["linux", "windows", "macos"]
 root = true
